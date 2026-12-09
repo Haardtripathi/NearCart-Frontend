@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import { cancelOrder, getOrderById } from '@/api/orders'
+import { cancelOrder, getOrderById, respondToPartialFulfilment } from '@/api/orders'
 import { validateCart } from '@/api/shops'
 import { PageHeader } from '@/components/PageHeader'
 import { StatusPill } from '@/components/StatusPill'
@@ -36,6 +36,8 @@ export function OrderDetailsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [cancelErrorMessage, setCancelErrorMessage] = useState<string | null>(null)
   const [reorderErrorMessage, setReorderErrorMessage] = useState<string | null>(null)
+  const [partialAction, setPartialAction] = useState<'accept' | 'decline' | null>(null)
+  const [partialErrorMessage, setPartialErrorMessage] = useState<string | null>(null)
 
   const loadOrder = useCallback(
     async ({ silent }: { silent: boolean }) => {
@@ -126,6 +128,45 @@ export function OrderDetailsPage() {
       )
     } finally {
       setIsCancelling(false)
+    }
+  }
+
+  /**
+   * The customer's answer to a shop's partial-fulfilment proposal. The web app used to have no UI
+   * for this at all (mobile-only), so a web customer's order sat waiting for an answer they could
+   * not give until the proposal expired and the order was cancelled. Mirrors mobile's
+   * OrderDetailScreen: accepting sends the reduced order back to the shop to confirm; declining
+   * cancels it.
+   */
+  async function handlePartialResponse(accepted: boolean) {
+    if (!order) {
+      return
+    }
+
+    if (
+      !accepted &&
+      !window.confirm(`Cancel order #${order.orderNumber} instead of accepting the smaller order?`)
+    ) {
+      return
+    }
+
+    setPartialAction(accepted ? 'accept' : 'decline')
+    setPartialErrorMessage(null)
+
+    try {
+      await respondToPartialFulfilment(order.id, accepted)
+      // Re-read rather than trusting the POST body: the detail endpoint is the one that carries
+      // tracking + the proposal's new state.
+      await loadOrder({ silent: true })
+    } catch (error) {
+      setPartialErrorMessage(
+        getApiErrorMessage(
+          error,
+          accepted ? "We couldn't send your approval to the shop." : "We couldn't cancel your order just now.",
+        ),
+      )
+    } finally {
+      setPartialAction(null)
     }
   }
 
@@ -227,6 +268,12 @@ export function OrderDetailsPage() {
         </section>
       ) : null}
 
+      {partialErrorMessage ? (
+        <section className="rounded-2xl border border-accent-100 bg-accent-50/60 p-4 text-sm text-accent-700">
+          {partialErrorMessage}
+        </section>
+      ) : null}
+
       {reorderErrorMessage ? (
         <section className="rounded-2xl border border-accent-100 bg-accent-50/60 p-4 text-sm text-accent-700">
           {reorderErrorMessage}
@@ -259,7 +306,7 @@ export function OrderDetailsPage() {
                     >
                       {isRefreshing ? 'Refreshing…' : 'Refresh status'}
                     </button>
-                    {order.isCancellable ? (
+                    {order.isCancellable && order.partialFulfilment?.state !== 'AWAITING_CUSTOMER' ? (
                       <button
                         className="rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isCancelling}
@@ -287,6 +334,81 @@ export function OrderDetailsPage() {
                 <p className="text-sm font-bold text-ink-900">{order.shopName}</p>
               </div>
             </div>
+
+            {order.partialFulfilment?.state === 'AWAITING_CUSTOMER' ? (
+              <div className="rounded-[2.5rem] border border-amber-200 bg-amber-50/60 p-8 shadow-sm">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Action needed</p>
+                <h3 className="mt-1 font-display text-xl font-bold text-ink-900">
+                  {order.shopName} can't supply your whole order
+                </h3>
+                <p className="mt-2 text-sm text-ink-600">
+                  Accept the smaller order below, or cancel it. Please answer by{' '}
+                  {formatDateTime(order.partialFulfilment.expiresAt)} — after that the order is cancelled
+                  automatically.
+                </p>
+                {order.partialFulfilment.note ? (
+                  <p className="mt-3 rounded-xl bg-white p-3 text-sm italic text-ink-600">
+                    "{order.partialFulfilment.note}"
+                  </p>
+                ) : null}
+                <ul className="mt-4 space-y-2 text-sm">
+                  {(order.partialFulfilment.removedItems ?? []).map((item) => (
+                    <li key={item.itemId} className="flex justify-between gap-4">
+                      <span className="text-ink-700">
+                        <span className="font-semibold text-rose-700">Not available:</span> {item.name}
+                        {item.variantName ? ` (${item.variantName})` : ''} × {item.quantity}
+                        {item.reason ? ` — ${item.reason}` : ''}
+                      </span>
+                      <span className="text-ink-400 line-through">{formatCurrency(item.lineTotal)}</span>
+                    </li>
+                  ))}
+                  {(order.partialFulfilment.reducedItems ?? []).map((item) => (
+                    <li key={item.itemId} className="flex justify-between gap-4">
+                      <span className="text-ink-700">
+                        <span className="font-semibold text-amber-700">Fewer units:</span> {item.name}
+                        {item.variantName ? ` (${item.variantName})` : ''} — {item.toQuantity} instead of{' '}
+                        {item.fromQuantity}
+                      </span>
+                      <span className="font-semibold text-ink-900">{formatCurrency(item.lineTotal)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex justify-between border-t border-amber-200 pt-4 text-sm">
+                  <span className="text-ink-600">New total to pay</span>
+                  <span className="font-bold text-ink-900">
+                    {formatCurrency(
+                      order.partialFulfilment.proposedAmountPayable ??
+                        order.partialFulfilment.proposedTotal,
+                    )}
+                    <span className="ml-2 text-xs font-normal text-ink-400 line-through">
+                      {formatCurrency(order.totalAmount)}
+                    </span>
+                  </span>
+                </div>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <button
+                    className="rounded-xl bg-nearkart-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-nearkart-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={partialAction !== null}
+                    onClick={() => void handlePartialResponse(true)}
+                    type="button"
+                  >
+                    {partialAction === 'accept' ? 'Sending…' : 'Accept smaller order'}
+                  </button>
+                  <button
+                    className="rounded-xl border border-rose-200 bg-white px-5 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={partialAction !== null}
+                    onClick={() => void handlePartialResponse(false)}
+                    type="button"
+                  >
+                    {partialAction === 'decline' ? 'Cancelling…' : 'Cancel my order'}
+                  </button>
+                </div>
+              </div>
+            ) : order.partialFulfilment?.state === 'CUSTOMER_ACCEPTED' ? (
+              <div className="rounded-2xl border border-nearkart-100 bg-nearkart-50/50 p-4 text-sm text-ink-700">
+                You approved the smaller order — waiting for {order.shopName} to confirm it.
+              </div>
+            ) : null}
 
             {/* Order status timeline */}
             <div className="rounded-[2.5rem] border border-ink-100 bg-white p-8 shadow-sm">

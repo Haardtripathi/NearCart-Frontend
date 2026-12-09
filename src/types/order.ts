@@ -94,6 +94,46 @@ export interface OrderReviewSummary {
   createdAt: string
 }
 
+export type PartialFulfilmentState =
+  | 'AWAITING_CUSTOMER'
+  | 'CUSTOMER_ACCEPTED'
+  | 'ACCEPTED'
+  | 'DECLINED'
+  | 'EXPIRED'
+
+/**
+ * A shop that can't supply the whole order can propose a reduced one; the customer approves or
+ * declines it (`POST /orders/:id/partial-response`). Read live over the inventory bridge and
+ * fail-soft — absent when the bridge was unreachable, so every field is treated defensively.
+ * Mirrors mobile's `OrderPartialFulfilment` (mobile/src/types/order.ts).
+ */
+export interface OrderPartialFulfilment {
+  state: PartialFulfilmentState
+  proposedAt: string
+  respondedAt?: string | null
+  expiresAt: string
+  note?: string | null
+  removedItems?: Array<{
+    itemId: string
+    name: string
+    variantName?: string | null
+    quantity: number
+    lineTotal: number
+    reason?: string | null
+  }>
+  reducedItems?: Array<{
+    itemId: string
+    name: string
+    variantName?: string | null
+    fromQuantity: number
+    toQuantity: number
+    lineTotal: number
+  }>
+  originalTotal: number
+  proposedTotal: number
+  proposedAmountPayable: number | null
+}
+
 export interface Order {
   id: string
   orderNumber: string
@@ -163,6 +203,8 @@ export interface Order {
   items: OrderItem[]
   /** Null until the customer has rated this (necessarily `DELIVERED`) order. */
   review: OrderReviewSummary | null
+  /** The shop's live partial-fulfilment proposal, if any — see `OrderPartialFulfilment`. */
+  partialFulfilment?: OrderPartialFulfilment | null
 }
 
 export interface OrderPreview {
@@ -178,6 +220,8 @@ export interface OrderPreview {
   customerName: string
   placedAt: string
   deliveredAt: string | null
+  /** Present on the newest pending orders when the shop is waiting on the customer's answer. */
+  partialFulfilment?: OrderPartialFulfilment | null
 }
 
 export interface OrderResponse {

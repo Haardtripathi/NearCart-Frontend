@@ -24,6 +24,16 @@ export async function cancelOrder(orderId: string) {
   return data
 }
 
+/** The customer's answer to a shop's partial-fulfilment proposal: accept the reduced order, or
+ *  decline it (which cancels the order). */
+export async function respondToPartialFulfilment(orderId: string, accepted: boolean) {
+  const { data } = await httpClient.post<OrderResponse>(`/orders/${orderId}/partial-response`, {
+    accepted,
+  })
+
+  return data
+}
+
 export async function submitOrderReview(
   orderId: string,
   payload: CreateOrderReviewPayload,
