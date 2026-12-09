@@ -126,6 +126,9 @@ export function OrderDetailsPage() {
       setCancelErrorMessage(
         getApiErrorMessage(error, 'Unable to cancel this order right now.'),
       )
+      // The server has already recorded the shop's real status (e.g. it confirmed the order a
+      // moment ago) — re-read so the page shows it instead of the stale "pending".
+      void loadOrder({ silent: true })
     } finally {
       setIsCancelling(false)
     }
@@ -154,7 +157,16 @@ export function OrderDetailsPage() {
     setPartialErrorMessage(null)
 
     try {
-      await respondToPartialFulfilment(order.id, accepted)
+      const response = await respondToPartialFulfilment(order.id, accepted)
+
+      // The shop had already rejected/cancelled (or otherwise moved) the order, so there was
+      // nothing left to answer — say so, next to the real status the re-read below shows.
+      if (response.item.responseIgnored) {
+        setPartialErrorMessage(
+          `The shop had already updated this order before your answer arrived — it is now ${ORDER_STATUS_LABELS[response.item.status].toLowerCase()}.`,
+        )
+      }
+
       // Re-read rather than trusting the POST body: the detail endpoint is the one that carries
       // tracking + the proposal's new state.
       await loadOrder({ silent: true })

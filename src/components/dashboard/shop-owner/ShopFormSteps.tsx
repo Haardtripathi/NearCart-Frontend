@@ -5,6 +5,7 @@ import type { PickedLocation } from '@/components/location/AddressMapPicker'
 import type { ShopFormValues } from '@/types/shop-owner'
 
 import type { ShopFormStepDefinition } from './shopFormStepsData'
+import { MIN_SERVICE_RADIUS_KM } from '@/utils/serviceRadius'
 
 export type { PickedLocation }
 export type { ShopFormStepDefinition } from './shopFormStepsData'
@@ -292,7 +293,7 @@ export function ShopPhotoFields({
   )
 }
 
-export function ShopHoursDeliveryFields({ formValues, updateField }: StepFieldsProps) {
+export function ShopHoursDeliveryFields({ formValues, updateField, fieldErrors }: StepFieldsProps) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -374,7 +375,8 @@ export function ShopHoursDeliveryFields({ formValues, updateField }: StepFieldsP
           <span className="field-label">Service radius (km)</span>
           <input
             className={inputClassName}
-            min={0}
+            min={MIN_SERVICE_RADIUS_KM}
+            placeholder={`Default ${MIN_SERVICE_RADIUS_KM} km`}
             onChange={(event) =>
               updateField(
                 'serviceRadiusKm',
@@ -385,6 +387,12 @@ export function ShopHoursDeliveryFields({ formValues, updateField }: StepFieldsP
             type="number"
             value={formValues.serviceRadiusKm ?? ''}
           />
+          <span className="text-xs text-slate-500">
+            Leave empty for the {MIN_SERVICE_RADIUS_KM} km default. You can only make it larger.
+          </span>
+          {fieldErrors?.serviceRadiusKm ? (
+            <span className="text-sm text-accent-600">{fieldErrors.serviceRadiusKm}</span>
+          ) : null}
         </label>
       </div>
 

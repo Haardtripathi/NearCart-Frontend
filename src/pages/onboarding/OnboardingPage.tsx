@@ -186,6 +186,7 @@ function AddressStep({
       line1: undefined,
       city: undefined,
       pincode: undefined,
+      latitude: undefined,
     }))
   }
 
@@ -197,6 +198,9 @@ function AddressStep({
     if (!values.line1.trim()) errors.line1 = 'Address line 1 is required.'
     if (!values.city.trim()) errors.city = 'City is required.'
     if (!values.pincode.trim()) errors.pincode = 'Pincode is required.'
+    if (values.latitude === null || values.longitude === null) {
+      errors.latitude = 'Set the pin on the map for this address.'
+    }
 
     return errors
   }
@@ -262,6 +266,9 @@ function AddressStep({
         longitude={formValues.longitude}
         onLocationChange={handleLocationChange}
       />
+      {fieldErrors.latitude ? (
+        <span className="text-sm text-accent-600">{fieldErrors.latitude}</span>
+      ) : null}
 
       <label className="space-y-2">
         <span className="text-sm font-medium text-slate-700">Address line 1</span>

@@ -242,6 +242,8 @@ export interface ValidatedCartItem {
   quantity?: number
   availableQty: number
   status: 'VALID' | 'NOT_FOUND' | 'OUT_OF_STOCK' | 'INSUFFICIENT_STOCK'
+  /** 'VARIANT_UNAVAILABLE' = the picked option (size/pack) is no longer sold. */
+  code?: string | null
   stockStatus: StockStatus
   reason: string | null
   price: number | null

@@ -208,6 +208,14 @@ function validateCheckoutForm(values: CheckoutFormValues) {
     errors.paymentMethod = 'Select a payment method.'
   }
 
+  // Every order needs a pinned delivery location (the server refuses one without it) — it is
+  // what proves the shop delivers there.
+  if (values.latitude === null || values.longitude === null) {
+    errors.latitude = values.addressId.trim()
+      ? 'This saved address has no map pin. Drop the pin on the map above, or set it under Addresses.'
+      : 'Set your delivery location on the map above.'
+  }
+
   return errors
 }
 
@@ -567,7 +575,17 @@ export function CheckoutPage() {
         // from a previous address no longer applies once this one validates cleanly.
         setServiceAreaMessage(null)
 
-        if (
+        // A line whose picked option (size/pack) the shop no longer sells is dropped from the
+        // cart by the replaceCart above — name it, so it doesn't just silently disappear.
+        const goneOptionNames = response.item.invalidItems
+          .filter((item) => item.code === 'VARIANT_UNAVAILABLE')
+          .map((item) => item.name ?? 'An item')
+
+        if (goneOptionNames.length > 0) {
+          setValidationMessage(
+            `${goneOptionNames.join(', ')}: the option you picked is no longer available, so ${goneOptionNames.length === 1 ? 'it was' : 'they were'} removed from your cart. Add ${goneOptionNames.length === 1 ? 'it' : 'them'} again from the shop to choose another option.`,
+          )
+        } else if (
           response.item.invalidItems.length > 0 ||
           response.item.outOfStockItems.length > 0 ||
           response.item.changedPriceItems.length > 0
@@ -778,6 +796,7 @@ export function CheckoutPage() {
       deliveryAddressLine1: undefined,
       city: undefined,
       pincode: undefined,
+      latitude: undefined,
     }))
   }
 
@@ -1232,6 +1251,18 @@ export function CheckoutPage() {
                 longitude={formValues.longitude}
                 onLocationChange={handleLocationChange}
               />
+              {formValues.addressId && (formValues.latitude === null || formValues.longitude === null) ? (
+                <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+                  This saved address has no map pin, so we can&apos;t check that the shop delivers there.
+                  Drop the pin on the map above, or{' '}
+                  <Link className="font-bold underline" to="/dashboard/customer/addresses">
+                    set it in your saved addresses
+                  </Link>
+                  .
+                </p>
+              ) : fieldErrors.latitude ? (
+                <p className="mt-3 text-xs font-medium text-rose-500">{fieldErrors.latitude}</p>
+              ) : null}
             </div>
 
             <div className="grid gap-6 sm:grid-cols-2">

@@ -205,6 +205,9 @@ export interface Order {
   review: OrderReviewSummary | null
   /** The shop's live partial-fulfilment proposal, if any — see `OrderPartialFulfilment`. */
   partialFulfilment?: OrderPartialFulfilment | null
+  /** Set by `POST /orders/:id/partial-response` when the shop had already closed or moved the
+   *  order, so the answer changed nothing. */
+  responseIgnored?: boolean
 }
 
 export interface OrderPreview {

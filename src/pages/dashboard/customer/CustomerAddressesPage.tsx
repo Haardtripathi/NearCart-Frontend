@@ -79,6 +79,12 @@ function validateAddress(values: AddressFormValues) {
     errors.pincode = 'Pincode is required.'
   }
 
+  // Every saved address needs a map pin — checkout refuses an unpinned one, because without it
+  // there is no way to check the shop actually delivers there.
+  if (values.latitude === null || values.longitude === null) {
+    errors.latitude = 'Set the pin on the map for this address.'
+  }
+
   return errors
 }
 
@@ -204,6 +210,7 @@ export function CustomerAddressesPage() {
       line1: undefined,
       city: undefined,
       pincode: undefined,
+      latitude: undefined,
     }))
   }, [])
 
@@ -336,6 +343,9 @@ export function CustomerAddressesPage() {
               longitude={formValues.longitude}
               onLocationChange={handleLocationChange}
             />
+            {fieldErrors.latitude ? (
+              <span className="text-sm text-accent-600">{fieldErrors.latitude}</span>
+            ) : null}
 
             <label className="space-y-2">
               <span className="text-sm font-medium text-slate-700">
@@ -478,7 +488,9 @@ export function CustomerAddressesPage() {
                         ) : null}
                         {address.latitude !== null && address.longitude !== null ? (
                           <StatusPill label="Location pinned" tone="neutral" />
-                        ) : null}
+                        ) : (
+                          <StatusPill label="No map pin — edit to set it" tone="warning" />
+                        )}
                         <button
                           className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:border-nearkart-200 hover:text-nearkart-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-nearkart-100"
                           onClick={() => startEditing(address)}

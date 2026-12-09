@@ -19,6 +19,7 @@ import {
   ShopPhotoFields,
 } from '@/components/dashboard/shop-owner/ShopFormSteps'
 import type { PickedLocation } from '@/components/dashboard/shop-owner/ShopFormSteps'
+import { MIN_SERVICE_RADIUS_KM } from '@/utils/serviceRadius'
 import { SHOP_FORM_STEPS } from '@/components/dashboard/shop-owner/shopFormStepsData'
 import { LoadingScreen } from '@/components/shared/LoadingScreen'
 import type { ManagedShop, ShopFormValues, ShopPayload } from '@/types/shop-owner'
@@ -110,6 +111,10 @@ function validate(values: ShopFormValues) {
 
   if (!values.pincode.trim()) {
     errors.pincode = 'Pincode is required.'
+  }
+
+  if (values.serviceRadiusKm !== null && values.serviceRadiusKm < MIN_SERVICE_RADIUS_KM) {
+    errors.serviceRadiusKm = `Delivery radius can't be smaller than ${MIN_SERVICE_RADIUS_KM} km — leave it empty for the default.`
   }
 
   return errors
