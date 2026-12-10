@@ -12,10 +12,10 @@ import type { PickedLocation } from '@/components/location/AddressMapPicker'
 import { PageHeader } from '@/components/PageHeader'
 import { useAddressStore } from '@/store/addressStore'
 import { useAuthStore } from '@/store/authStore'
-import { useCartStore } from '@/store/cartStore'
+import { useCartStore, useShopCarts } from '@/store/cartStore'
 import type { DeliverySpeed, PublicCartValidationResponse, ShopTodayStatus, ValidatedCartItem } from '@/types/api'
 import type { Address } from '@/types/customer'
-import type { CheckoutFormValues } from '@/types/order'
+import type { CheckoutFormValues, Order } from '@/types/order'
 import { getApiErrorMessage } from '@/utils/api'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { addGuestOrderId } from '@/utils/guestOrders'
@@ -262,6 +262,10 @@ function newCheckoutGroupId(): string {
 }
 
 type CheckoutCartSummary = {
+  shopName: string
+  /** Non-null when this shop's delivery shares ONE trip with the other basket shops listed —
+   *  `deliveryFee` is then this shop's share of that single charge. */
+  deliveryCluster: { shopIds: string[]; routeKm: number; independentFee: number } | null
   deliveryFee: number
   weatherSurchargeFee: number
   weatherCondition: string
@@ -277,6 +281,8 @@ type CheckoutCartSummary = {
 
 function toCheckoutCartSummary(item: PublicCartValidationResponse['item']): CheckoutCartSummary {
   return {
+    shopName: item.shop.name,
+    deliveryCluster: item.summary.deliveryCluster ?? null,
     deliveryFee: item.summary.deliveryFee,
     weatherSurchargeFee: item.summary.weatherSurchargeFee,
     weatherCondition: item.summary.weatherCondition,
@@ -289,19 +295,52 @@ function toCheckoutCartSummary(item: PublicCartValidationResponse['item']): Chec
   }
 }
 
+/**
+ * The whole basket's bill from each shop's own priced summary — only once EVERY shop is priced
+ * (a partial sum would show a total nobody will be charged). The first shop that can't take orders
+ * today decides `todayStatus`, so the existing "shop not open" banner/button keep working.
+ */
+function aggregateBasketSummary(
+  shopIds: string[],
+  summaries: Record<string, CheckoutCartSummary>,
+): (CheckoutCartSummary & { notOpenShopName: string | null }) | null {
+  const parts = shopIds.map((shopId) => summaries[shopId])
+  if (parts.length === 0 || parts.some((part) => !part)) {
+    return null
+  }
+  const priced = parts as CheckoutCartSummary[]
+  const notOpen = priced.find((part) => part.todayStatus !== 'OPEN') ?? null
+  const weather = priced.find((part) => part.weatherSurchargeFee > 0) ?? priced[0]!
+  return {
+    shopName: priced.map((part) => part.shopName).join(', '),
+    deliveryCluster: null,
+    deliveryFee: priced.reduce((total, part) => total + part.deliveryFee, 0),
+    weatherSurchargeFee: priced.reduce((total, part) => total + part.weatherSurchargeFee, 0),
+    weatherCondition: weather.weatherCondition,
+    totalAmount: priced.reduce((total, part) => total + part.totalAmount, 0),
+    todayStatus: notOpen?.todayStatus ?? 'OPEN',
+    todayStatusReason: notOpen?.todayStatusReason ?? null,
+    notOpenShopName: notOpen?.shopName ?? null,
+    deliverySpeed: priced.some((part) => part.deliverySpeed === 'SAVER') ? 'SAVER' : 'STANDARD',
+    saverAvailable: priced.some((part) => part.saverAvailable),
+    saverDiscount: priced.reduce((total, part) => total + (part.saverAvailable ? part.saverDiscount : 0), 0),
+  }
+}
+
+/** One shop's outcome of a multi-shop submit that did not fully succeed. */
+type PlacedShopOrder = { shopId: string; shopName: string; order: Order }
+type FailedShopOrder = { shopId: string; shopName: string; message: string }
+
 export function CheckoutPage() {
   const navigate = useNavigate()
   const prefersReducedMotion = useReducedMotion()
   const user = useAuthStore((state) => state.user)
-  const {
-    shopId,
-    shopName,
-    items,
-    getCartCount,
-    getCartSubtotal,
-    clearCart,
-    replaceCart,
-  } = useCartStore((state) => state)
+  // Multi-shop basket (parity with the mobile app, 2026-12-10): every shop is priced and ordered on
+  // its own, but all of them carry the same `basketShopIds` + `checkoutGroupId`, so the server
+  // charges each its share of a combined delivery and can keep them on one driver.
+  const carts = useShopCarts()
+  const { getCartCount, getCartSubtotal, replaceShopCart, clearShops, removeShop } = useCartStore((state) => state)
+  const items = useMemo(() => carts.flatMap((cart) => cart.items), [carts])
   const [formValues, setFormValues] = useState<CheckoutFormValues>(() =>
     readCheckoutDraft(user?.id),
   )
@@ -318,7 +357,24 @@ export function CheckoutPage() {
   // status, off `item.shop`) — the delivery fee, weather surcharge, and real total are only known
   // server-side (shop delivery config + live weather), so until the first successful validation
   // completes we have nothing to show for them but the item subtotal.
-  const [cartSummary, setCartSummary] = useState<CheckoutCartSummary | null>(null)
+  const [shopSummaries, setShopSummaries] = useState<Record<string, CheckoutCartSummary>>({})
+  // Orders already placed by a multi-shop submit that did not fully succeed — never re-placed.
+  const [placedOrders, setPlacedOrders] = useState<PlacedShopOrder[]>([])
+  const [failedOrders, setFailedOrders] = useState<FailedShopOrder[]>([])
+  // Every shop this checkout is pricing as one basket. Only ever GROWS while the page is open: if one
+  // shop's order fails and is retried (or removed after another was placed), the rest keep the
+  // combined delivery price the customer was quoted. Identifiers only — the server re-derives all.
+  const [basketShopIds, setBasketShopIds] = useState<string[]>(() => carts.map((cart) => cart.shopId))
+  // Grown during render (React's "adjust state when props change" pattern) — no extra effect pass.
+  const missingBasketShopIds = carts.map((cart) => cart.shopId).filter((shopId) => !basketShopIds.includes(shopId))
+  if (missingBasketShopIds.length > 0) {
+    setBasketShopIds([...basketShopIds, ...missingBasketShopIds])
+  }
+  const cartShopIdsKey = carts.map((cart) => cart.shopId).join('|')
+  const cartSummary = useMemo(
+    () => aggregateBasketSummary(cartShopIdsKey ? cartShopIdsKey.split('|') : [], shopSummaries),
+    [cartShopIdsKey, shopSummaries],
+  )
   // Saver delivery is opt-in; Standard is the default (owner decision 2026-09-26).
   const [deliverySpeed, setDeliverySpeed] = useState<DeliverySpeed>('STANDARD')
   // Generated once per checkout attempt (this page's lifetime) and sent with the order.
@@ -347,7 +403,7 @@ export function CheckoutPage() {
   // referenced here only so the unused-locals check passes while the points box is commented out.
   void loyaltyError
 
-  const hasItems = items.length > 0
+  const hasItems = carts.length > 0
   const subtotal = getCartSubtotal()
   const cartCount = getCartCount()
   // Client-side mirror of the backend's own per-order redemption ceiling
@@ -368,6 +424,7 @@ export function CheckoutPage() {
       items
         .map((item) =>
           [
+            item.shopId,
             item.productId,
             item.variantId ?? 'default',
             item.quantity,
@@ -389,15 +446,23 @@ export function CheckoutPage() {
   // weather API it calls) continuously. `cartValidationKey` is what should gate re-runs — it's a
   // content-derived string (stable primitive equality across replaceCart's new-but-equal arrays),
   // not an object reference.
-  const itemsRef = useRef(items)
-  itemsRef.current = items
+  const cartsRef = useRef(carts)
+  // Kept current in an effect (not during render). It is declared before the validation effect,
+  // so it has always run by the time that effect reads it.
+  useEffect(() => {
+    cartsRef.current = carts
+  })
 
   // Same "ref, not a dependency" reasoning as `itemsRef` above — read fresh inside the
   // validation effect (for the optional latitude/longitude sent to `validateCart`) without
   // making the effect re-run on every keystroke/field edit, which `formValues` as a direct
   // dependency would do.
   const formValuesRef = useRef(formValues)
-  formValuesRef.current = formValues
+  // Kept current in an effect (not during render). It is declared before the validation effect,
+  // so it has always run by the time that effect reads it.
+  useEffect(() => {
+    formValuesRef.current = formValues
+  })
 
   // Persist every change so a mid-checkout unmount/remount (e.g. browser back to /cart, then
   // forward again — see readCheckoutDraft's comment above) doesn't silently discard what the
@@ -517,10 +582,10 @@ export function CheckoutPage() {
     let isMounted = true
 
     async function runInitialCartValidation() {
-      const currentItems = itemsRef.current
-      const runKey = `${cartValidationKey}::${deliverySpeed}::${coordinatesKey}`
+      const currentCarts = cartsRef.current
+      const runKey = `${cartValidationKey}::${deliverySpeed}::${coordinatesKey}::${basketShopIds.join('|')}`
 
-      if (!shopId || !shopName || currentItems.length === 0) {
+      if (currentCarts.length === 0) {
         lastValidatedCartKeyRef.current = null
         setIsValidatingCart(false)
         return
@@ -534,91 +599,107 @@ export function CheckoutPage() {
 
       setIsValidatingCart(true)
 
-      try {
-        const response = await validateCart({
-          shopId,
-          items: currentItems.map((item) => ({
-            productId: item.productId,
-            variantId: item.variantId,
-            quantity: item.quantity,
-            expectedPrice: item.price,
-            expectedMrp: item.mrp,
-          })),
-          // Send whatever coordinates are already known (saved default address, or a
-          // previously-dropped pin) so an out-of-radius cart is caught here instead of only at
-          // final submit — falls back to skipping just the radius check server-side if neither
-          // is set yet (e.g. first render, before the address effect above has resolved).
-          latitude: formValuesRef.current.latitude,
-          longitude: formValuesRef.current.longitude,
-          // Re-validated on every speed change so the fee and total shown are the server's own.
-          deliverySpeed,
-        })
+      // One validate call per shop, in parallel. Each sends the whole basket's shop ids so its
+      // summary quotes this shop's share of a combined delivery, exactly as `POST /orders` will.
+      const settled = await Promise.all(
+        currentCarts.map(async (cart) => {
+          try {
+            const response = await validateCart({
+              shopId: cart.shopId,
+              items: cart.items.map((item) => ({
+                productId: item.productId,
+                variantId: item.variantId,
+                quantity: item.quantity,
+                expectedPrice: item.price,
+                expectedMrp: item.mrp,
+              })),
+              // Send whatever coordinates are already known (saved default address, or a
+              // previously-dropped pin) so an out-of-radius cart is caught here instead of only at
+              // final submit — the server skips just the radius check when they're missing.
+              latitude: formValuesRef.current.latitude,
+              longitude: formValuesRef.current.longitude,
+              // Re-validated on every speed change so the fee and total shown are the server's own.
+              deliverySpeed,
+              basketShopIds,
+            })
+            return { cart, response, error: null as unknown }
+          } catch (error) {
+            return { cart, response: null, error }
+          }
+        }),
+      )
 
-        if (!isMounted) {
+      if (!isMounted) {
+        return
+      }
+
+      const nextSummaries: Record<string, CheckoutCartSummary> = {}
+      const notices: string[] = []
+      let serviceArea: string | null = null
+      let failure: string | null = null
+      const multiShop = currentCarts.length > 1
+
+      settled.forEach(({ cart, response, error }) => {
+        if (response) {
+          replaceShopCart({
+            shopId: response.item.shop.id,
+            shopName: response.item.shop.name,
+            items: response.item.appliedItems.map((item) =>
+              buildCartItemFromValidatedItem(response.item.shop.id, response.item.shop.name, item),
+            ),
+          })
+          nextSummaries[cart.shopId] = toCheckoutCartSummary(response.item)
+
+          // A line whose picked option (size/pack) the shop no longer sells is dropped from the
+          // cart by the replaceShopCart above — name it, so it doesn't just silently disappear.
+          const goneOptionNames = response.item.invalidItems
+            .filter((item) => item.code === 'VARIANT_UNAVAILABLE')
+            .map((item) => item.name ?? 'An item')
+
+          if (goneOptionNames.length > 0) {
+            notices.push(
+              `${goneOptionNames.join(', ')}: the option you picked is no longer available, so ${goneOptionNames.length === 1 ? 'it was' : 'they were'} removed from your cart. Add ${goneOptionNames.length === 1 ? 'it' : 'them'} again from the shop to choose another option.`,
+            )
+          } else if (
+            response.item.invalidItems.length > 0 ||
+            response.item.outOfStockItems.length > 0 ||
+            response.item.changedPriceItems.length > 0
+          ) {
+            notices.push(
+              multiShop
+                ? `${response.item.shop.name}: your items were refreshed with live stock and pricing. Please review the updated quantities before placing the order.`
+                : 'Your cart was refreshed with live stock and pricing. Please review the updated quantities before placing the order.',
+            )
+          }
           return
         }
 
-        replaceCart({
-          shopId: response.item.shop.id,
-          shopName: response.item.shop.name,
-          items: response.item.appliedItems.map((item) =>
-            buildCartItemFromValidatedItem(
-              response.item.shop.id,
-              response.item.shop.name,
-              item,
-            ),
-          ),
-        })
-
-        setCartSummary(toCheckoutCartSummary(response.item))
-        // This run now also fires when the delivery coordinates change, so a service-area warning
-        // from a previous address no longer applies once this one validates cleanly.
-        setServiceAreaMessage(null)
-
-        // A line whose picked option (size/pack) the shop no longer sells is dropped from the
-        // cart by the replaceCart above — name it, so it doesn't just silently disappear.
-        const goneOptionNames = response.item.invalidItems
-          .filter((item) => item.code === 'VARIANT_UNAVAILABLE')
-          .map((item) => item.name ?? 'An item')
-
-        if (goneOptionNames.length > 0) {
-          setValidationMessage(
-            `${goneOptionNames.join(', ')}: the option you picked is no longer available, so ${goneOptionNames.length === 1 ? 'it was' : 'they were'} removed from your cart. Add ${goneOptionNames.length === 1 ? 'it' : 'them'} again from the shop to choose another option.`,
-          )
-        } else if (
-          response.item.invalidItems.length > 0 ||
-          response.item.outOfStockItems.length > 0 ||
-          response.item.changedPriceItems.length > 0
-        ) {
-          setValidationMessage(
-            'Your cart was refreshed with live stock and pricing. Please review the updated quantities before placing the order.',
-          )
+        const prefix = multiShop ? `${cart.shopName}: ` : ''
+        const shopNotOpenInfo = getShopNotOpenTodayErrorInfo(error)
+        const serviceAreaInfo = getServiceAreaErrorInfo(error)
+        if (shopNotOpenInfo) {
+          failure = failure ?? `${prefix}${formatShopNotOpenTodayMessage(shopNotOpenInfo)}`
+        } else if (serviceAreaInfo) {
+          serviceArea = serviceArea ?? `${prefix}${formatServiceAreaMessage(serviceAreaInfo)}`
         } else {
-          setValidationMessage(null)
+          failure = failure ?? `${prefix}${getApiErrorMessage(error, 'Unable to validate the live cart right now.')}`
         }
-      } catch (error) {
+      })
+
+      if (Object.keys(nextSummaries).length < currentCarts.length) {
+        // Something failed — let the next change (or a remount) try again.
         lastValidatedCartKeyRef.current = null
-        setCartSummary(null)
-
-        if (isMounted) {
-          const shopNotOpenInfo = getShopNotOpenTodayErrorInfo(error)
-          const serviceAreaInfo = getServiceAreaErrorInfo(error)
-
-          if (shopNotOpenInfo) {
-            setSubmitError(formatShopNotOpenTodayMessage(shopNotOpenInfo))
-          } else if (serviceAreaInfo) {
-            setServiceAreaMessage(formatServiceAreaMessage(serviceAreaInfo))
-          } else {
-            setSubmitError(
-              getApiErrorMessage(error, 'Unable to validate the live cart right now.'),
-            )
-          }
-        }
-      } finally {
-        if (isMounted) {
-          setIsValidatingCart(false)
-        }
       }
+
+      setShopSummaries(nextSummaries)
+      setValidationMessage(notices.length > 0 ? notices.join(' ') : null)
+      // This run also fires when the delivery coordinates change, so a service-area warning from a
+      // previous address no longer applies once this one validates cleanly.
+      setServiceAreaMessage(serviceArea)
+      if (failure) {
+        setSubmitError(failure)
+      }
+      setIsValidatingCart(false)
     }
 
     void runInitialCartValidation()
@@ -635,29 +716,32 @@ export function CheckoutPage() {
       // same-render dependency-unchanged case never runs this cleanup), so it's safe.
       lastValidatedCartKeyRef.current = null
     }
-  }, [cartValidationKey, coordinatesKey, deliverySpeed, replaceCart, shopId, shopName])
+  }, [cartValidationKey, coordinatesKey, deliverySpeed, replaceShopCart, basketShopIds])
 
   // Saver is offered only when the shop supports it for this address and it actually saves money.
   const saverOffered = Boolean(cartSummary?.saverAvailable && cartSummary.saverDiscount > 0)
-  const saverAppliedSaving = cartSummary?.deliverySpeed === 'SAVER' ? cartSummary.saverDiscount : 0
+  const saverAppliedSaving = Object.values(shopSummaries).reduce(
+    (total, summary) => total + (summary.deliverySpeed === 'SAVER' ? summary.saverDiscount : 0),
+    0,
+  )
 
   // If Saver stops making sense (new address, nothing to save), fall back to Standard rather than
   // placing a slower order that saves nothing.
-  useEffect(() => {
-    if (deliverySpeed === 'SAVER' && cartSummary && !isValidatingCart && !saverOffered) {
-      setDeliverySpeed('STANDARD')
-    }
-  }, [deliverySpeed, cartSummary, isValidatingCart, saverOffered])
+  // (Adjusted during render rather than in an effect — same outcome, no extra render pass.)
+  if (deliverySpeed === 'SAVER' && cartSummary && !isValidatingCart && !saverOffered) {
+    setDeliverySpeed('STANDARD')
+  }
 
   // A coupon's eligibility (min order amount, discount ceiling) was only checked against the
   // subtotal at the moment it was applied — if the cart changes afterwards (qty edit, an item
   // dropping out of stock during re-validation, etc.) that preview is stale. Rather than risk
   // showing a discount that `createOrder`'s authoritative re-check would then reject, clear it
   // and make the customer re-apply against the new subtotal.
-  const previousCartValidationKeyRef = useRef(cartValidationKey)
-  useEffect(() => {
-    if (previousCartValidationKeyRef.current !== cartValidationKey) {
-      previousCartValidationKeyRef.current = cartValidationKey
+  // (Adjusted during render with the previous key held in state, not in an effect.)
+  const [previousCartValidationKey, setPreviousCartValidationKey] = useState(cartValidationKey)
+  {
+    if (previousCartValidationKey !== cartValidationKey) {
+      setPreviousCartValidationKey(cartValidationKey)
       setCouponPreview(null)
       setCouponError(null)
       setFormValues((currentState) =>
@@ -672,7 +756,7 @@ export function CheckoutPage() {
         currentState.useLoyaltyPoints > 0 ? { ...currentState, useLoyaltyPoints: 0 } : currentState,
       )
     }
-  }, [cartValidationKey])
+  }
 
   function handleApplyLoyaltyPoints() {
     const requested = Math.floor(Number(loyaltyInput))
@@ -800,201 +884,224 @@ export function CheckoutPage() {
     }))
   }
 
+  /** Everything placed so far is final: hand off to the success page (with every order of the
+   *  basket when there was more than one). Never called with an empty list. */
+  function finalizeCheckout(orders: PlacedShopOrder[]) {
+    const first = orders[0]
+    if (!first) return
+    clearCheckoutDraft(user?.id)
+    navigate(`/order-success/${first.order.id}`, {
+      state: { order: first.order, orders: orders.map((entry) => entry.order) },
+    })
+  }
+
+  /** Abandons a shop that could not be ordered from. Emptying the basket after other shops' orders
+   *  were already placed finishes the checkout. */
+  function abandonShop(shopId: string) {
+    removeShop(shopId)
+    setFailedOrders((previous) => previous.filter((entry) => entry.shopId !== shopId))
+    const remaining = cartsRef.current.filter((cart) => cart.shopId !== shopId)
+    if (remaining.length === 0 && placedOrders.length > 0) {
+      finalizeCheckout(placedOrders)
+    }
+  }
+
+  /**
+   * Places one `POST /orders` per shop, SEQUENTIALLY, each preceded by its own authoritative
+   * `validateCart` (same two-step flow as before, and as the mobile app). Partial failure is a
+   * first-class outcome: a shop that succeeded leaves the basket and is never retried; a shop that
+   * failed stays in the basket with its reason, so "Place order" again retries just that shop.
+   */
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const nextErrors = validateCheckoutForm(formValues)
     setFieldErrors(nextErrors)
 
-    if (Object.keys(nextErrors).length > 0 || !shopId || items.length === 0) {
+    if (Object.keys(nextErrors).length > 0 || carts.length === 0 || isSubmitting) {
       return
     }
 
     setIsSubmitting(true)
     setSubmitError(null)
     setServiceAreaMessage(null)
+    setFailedOrders([])
 
-    try {
-      const validationResponse = await validateCart({
-        shopId,
-        items: items.map((item) => ({
-          productId: item.productId,
-          variantId: item.variantId,
-          quantity: item.quantity,
-          expectedPrice: item.price,
-          expectedMrp: item.mrp,
-        })),
-        // Final pre-submit re-validation — send the address the customer actually settled on,
-        // so an out-of-radius address surfaces here as the same `serviceAreaMessage` UI already
-        // used for `createOrder`'s 400, one call earlier than before.
-        latitude: formValues.latitude,
-        longitude: formValues.longitude,
-        deliverySpeed,
-      })
+    const shopsToPlace = cartsRef.current
+    const multiShop = shopsToPlace.length > 1 || placedOrders.length > 0
+    const succeeded: PlacedShopOrder[] = []
+    const failed: FailedShopOrder[] = []
+    // Loyalty points can only belong to ONE order (each shop's is priced on its own server-side):
+    // the largest shop by subtotal. (Rewards are switched off today; kept wired for when they return.)
+    const offerShopId = [...shopsToPlace].sort(
+      (a, b) =>
+        b.items.reduce((sum, item) => sum + item.price * item.quantity, 0) -
+        a.items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    )[0]?.shopId
 
-      // Capture what the customer actually had on screen *before* this submit-time validate call
-      // overwrites `cartSummary` below — `cartSummary` here is the value from the render that
-      // this `handleSubmit` closure was created in, i.e. exactly what was visible the moment
-      // "Place My Order" was clicked.
-      const previouslyDisplayedTotal = cartSummary?.totalAmount ?? null
+    for (const cart of shopsToPlace) {
+      const prefix = multiShop ? `${cart.shopName}: ` : ''
+      // What this shop's part of the bill showed the moment "Place My Order" was clicked.
+      const previouslyDisplayedTotal = shopSummaries[cart.shopId]?.totalAmount ?? null
 
-      replaceCart({
-        shopId: validationResponse.item.shop.id,
-        shopName: validationResponse.item.shop.name,
-        items: validationResponse.item.appliedItems.map((item) =>
-          buildCartItemFromValidatedItem(
-            validationResponse.item.shop.id,
-            validationResponse.item.shop.name,
-            item,
-          ),
-        ),
-      })
+      try {
+        const validationResponse = await validateCart({
+          shopId: cart.shopId,
+          items: cart.items.map((item) => ({
+            productId: item.productId,
+            variantId: item.variantId,
+            quantity: item.quantity,
+            expectedPrice: item.price,
+            expectedMrp: item.mrp,
+          })),
+          // Final pre-submit re-validation — send the address the customer actually settled on,
+          // so an out-of-radius address surfaces here, one call before `createOrder`.
+          latitude: formValues.latitude,
+          longitude: formValues.longitude,
+          deliverySpeed,
+          basketShopIds,
+        })
 
-      setCartSummary(toCheckoutCartSummary(validationResponse.item))
-
-      if (validationResponse.item.appliedItems.length === 0) {
-        setSubmitError('Your cart is empty after live validation. Please add items again.')
-        return
-      }
-
-      // Bug found via live testing 2026-08-19: the `changedPriceItems` guard just below only
-      // covers a changed catalog item price/mrp — it says nothing about the delivery fee /
-      // weather surcharge portion of `summary.totalAmount`, which is computed from the
-      // customer's coordinates. The page-load validation effect (`runInitialCartValidation`
-      // above) fires on mount using whatever `formValuesRef.current.latitude/longitude` holds at
-      // that instant — before the async `loadCustomerContext` effect has had a chance to prefill
-      // the saved default address's coordinates — and its effect is keyed off
-      // `cartValidationKey`, which is derived only from cart items, not lat/long. So once that
-      // first validation runs (typically with no coordinates yet, giving a flat/default delivery
-      // fee), it never re-runs when the address's real coordinates load moments later, even
-      // though this submit-time call *does* use them and can return a very different
-      // distance/weather-based fee. Confirmed live: the page displayed "Total Estimate ₹260"
-      // (flat ₹15 delivery fee, validated before the saved address loaded) but the order that
-      // got silently created charged ₹319 (real ₹74 delivery fee) — the customer never saw ₹319
-      // anywhere before the order existed. Guard this the same way `changedPriceItems` already
-      // guards item-price drift: if the freshly validated total differs from what was on screen,
-      // stop here (the refreshed summary is already visible via `setCartSummary` above) and make
-      // the customer review and resubmit instead of silently placing the order at a total they
-      // never agreed to.
-      if (
-        previouslyDisplayedTotal !== null &&
-        previouslyDisplayedTotal !== validationResponse.item.summary.totalAmount
-      ) {
-        setSubmitError(
-          'Your delivery fee or total changed since this page loaded — your order summary has been refreshed below. Please review it and place your order again.',
-        )
-        return
-      }
-
-      // Bug found via live cross-repo testing 2026-08-09: this final pre-submit `validateCart`
-      // call already computes `changedPriceItems` (same signal the page-load validation above
-      // warns about via `validationMessage`), but this submit-time call used to silently ignore
-      // it and proceed straight to `createOrder` with the cart already replaced at the new price
-      // — a customer who reviewed the cart on page load, then took a minute to fill in the
-      // address/payment form, could have an item's price change in that window and be charged
-      // the new amount with zero visible warning (confirmed live: a 100% price increase went
-      // through as a normal 201, no warning field anywhere in the response). `POST /orders` now
-      // also accepts `expectedPrice`/`expectedMrp` per item (see the `createOrder` call below)
-      // and enforces the same check server-side, closing the gap between this validate call
-      // returning and that request being sent — but this earlier, cheaper client-side check
-      // still fires first so we don't make a doomed network call, the same way the shop-closed
-      // check just below already does, rather than letting the customer pay a price they never
-      // saw or agreed to.
-      if (validationResponse.item.changedPriceItems.length > 0) {
-        setSubmitError(
-          'Prices changed for one or more items in your cart. Your cart has been refreshed with the latest prices — please review the updated total below and place your order again.',
-        )
-        return
-      }
-
-      // Belt-and-braces client-side check — the backend still rejects this with a 403 on
-      // `POST /orders` (caught below), but there's no reason to fire that request when we
-      // already know the shop's daily status flipped to non-OPEN mid-session.
-      if (validationResponse.item.shop.todayStatus !== 'OPEN') {
-        setSubmitError(
-          formatShopNotOpenTodayMessage({
-            message: 'This shop is not open today.',
-            todayStatus: validationResponse.item.shop.todayStatus,
-            reason: validationResponse.item.shop.todayStatusReason,
-          }),
-        )
-        return
-      }
-
-      const response = await createOrder({
-        shopId: validationResponse.item.shop.id,
-        addressId: formValues.addressId,
-        customerName: formValues.customerName,
-        customerPhone: formValues.customerPhone,
-        customerEmail: formValues.customerEmail,
-        deliveryAddressLine1: formValues.deliveryAddressLine1,
-        deliveryAddressLine2: formValues.deliveryAddressLine2,
-        country: formValues.country,
-        state: formValues.state,
-        city: formValues.city,
-        area: formValues.area,
-        pincode: formValues.pincode,
-        landmark: formValues.landmark,
-        latitude: formValues.latitude,
-        longitude: formValues.longitude,
-        notes: formValues.notes,
-        paymentMethod: formValues.paymentMethod,
-        // COUPONS DISABLED 2026-09-26 (owner): no coupon is sent (the server ignores one anyway) — uncomment to bring back.
-        // couponCode: formValues.couponCode,
-        couponCode: '',
-        useLoyaltyPoints: formValues.useLoyaltyPoints,
-        // Same speed the validate call above priced; the group id is shared by every shop's order
-        // of this checkout (the web cart is single-shop, so it's one call here).
-        deliverySpeed,
-        checkoutGroupId,
-        items: validationResponse.item.appliedItems.map((item) => ({
-          productId: item.productId,
-          variantId: item.variantId,
+        replaceShopCart({
           shopId: validationResponse.item.shop.id,
-          quantity: item.quantity,
-          // Lock in the price this exact submit-time `validateCart` call just confirmed, so
-          // `POST /orders`'s own `changedPriceItems` check (see `orders.validation.ts` /
-          // `getAuthoritativeCheckoutSnapshot`) has something to compare against if the price
-          // changes again in the brief gap between this validate call and the request below —
-          // closes the race the client-side-only `changedPriceItems.length > 0` check above
-          // can't cover by itself.
-          //
-          // `expectedPrice` (unlike `expectedMrp`) is optional-but-not-nullable server-side
-          // (`public.validation.ts`: `z.number().min(0).optional()` vs. `.nullable()` for mrp) —
-          // sending `null` would be rejected as a validation error, so coerce to `undefined`
-          // (which the price-change check simply skips, same as never having sent it).
-          expectedPrice: item.price ?? undefined,
-          expectedMrp: item.mrp,
-        })),
-      })
+          shopName: validationResponse.item.shop.name,
+          items: validationResponse.item.appliedItems.map((item) =>
+            buildCartItemFromValidatedItem(validationResponse.item.shop.id, validationResponse.item.shop.name, item),
+          ),
+        })
+        setShopSummaries((previous) => ({
+          ...previous,
+          [cart.shopId]: toCheckoutCartSummary(validationResponse.item),
+        }))
 
-      if (user?.role !== 'CUSTOMER') {
-        addGuestOrderId(response.item.id)
+        if (validationResponse.item.appliedItems.length === 0) {
+          failed.push({ shopId: cart.shopId, shopName: cart.shopName, message: `Nothing from ${cart.shopName} is available any more.` })
+          continue
+        }
+
+        // Bug found via live testing 2026-08-19: the delivery fee / weather surcharge part of the
+        // total depends on the address and can change between the page-load validation and this
+        // submit-time call. If the freshly validated total differs from what was on screen, stop
+        // and make the customer review it (the refreshed summary is already shown) rather than
+        // silently placing an order at a total they never saw.
+        if (previouslyDisplayedTotal !== null && previouslyDisplayedTotal !== validationResponse.item.summary.totalAmount) {
+          failed.push({
+            shopId: cart.shopId,
+            shopName: cart.shopName,
+            message: `${prefix}Your delivery fee or total changed since this page loaded — your order summary has been refreshed. Please review it and place your order again.`,
+          })
+          continue
+        }
+
+        // Bug found via live cross-repo testing 2026-08-09: a price that changed between page
+        // load and submit must not be charged silently. `POST /orders` also enforces this with the
+        // per-item `expectedPrice` below; this cheaper check avoids a doomed request.
+        if (validationResponse.item.changedPriceItems.length > 0) {
+          failed.push({
+            shopId: cart.shopId,
+            shopName: cart.shopName,
+            message: `${prefix}Prices changed for one or more items. Your cart has been refreshed with the latest prices — please review the updated total and place your order again.`,
+          })
+          continue
+        }
+
+        // Belt-and-braces: the backend 403s this on `POST /orders` too.
+        if (validationResponse.item.shop.todayStatus !== 'OPEN') {
+          failed.push({
+            shopId: cart.shopId,
+            shopName: cart.shopName,
+            message: `${prefix}${formatShopNotOpenTodayMessage({
+              message: 'This shop is not open today.',
+              todayStatus: validationResponse.item.shop.todayStatus,
+              reason: validationResponse.item.shop.todayStatusReason,
+            })}`,
+          })
+          continue
+        }
+
+        const response = await createOrder({
+          shopId: validationResponse.item.shop.id,
+          addressId: formValues.addressId,
+          customerName: formValues.customerName,
+          customerPhone: formValues.customerPhone,
+          customerEmail: formValues.customerEmail,
+          deliveryAddressLine1: formValues.deliveryAddressLine1,
+          deliveryAddressLine2: formValues.deliveryAddressLine2,
+          country: formValues.country,
+          state: formValues.state,
+          city: formValues.city,
+          area: formValues.area,
+          pincode: formValues.pincode,
+          landmark: formValues.landmark,
+          latitude: formValues.latitude,
+          longitude: formValues.longitude,
+          notes: formValues.notes,
+          paymentMethod: formValues.paymentMethod,
+          // COUPONS DISABLED 2026-09-26 (owner): no coupon is sent (the server ignores one anyway).
+          couponCode: '',
+          useLoyaltyPoints: cart.shopId === offerShopId ? formValues.useLoyaltyPoints : 0,
+          // The server re-derives the shared delivery from these ids and charges this order its
+          // share — the number the validate call above just confirmed. Same speed, and the SAME
+          // group id on every shop's order of this checkout so they can go on one trip.
+          basketShopIds,
+          deliverySpeed,
+          checkoutGroupId,
+          items: validationResponse.item.appliedItems.map((item) => ({
+            productId: item.productId,
+            variantId: item.variantId,
+            shopId: validationResponse.item.shop.id,
+            quantity: item.quantity,
+            // Lock in the price this exact submit-time `validateCart` call just confirmed, so
+            // `POST /orders`'s own price-change check has something to compare against.
+            // `expectedPrice` is optional-but-not-nullable server-side, so coerce null away.
+            expectedPrice: item.price ?? undefined,
+            expectedMrp: item.mrp,
+          })),
+        })
+
+        if (user?.role !== 'CUSTOMER') {
+          addGuestOrderId(response.item.id)
+        }
+
+        succeeded.push({ shopId: cart.shopId, shopName: response.item.shopName ?? cart.shopName, order: response.item })
+      } catch (error) {
+        const shopNotOpenInfo = getShopNotOpenTodayErrorInfo(error)
+        const serviceAreaInfo = getServiceAreaErrorInfo(error)
+        const message = shopNotOpenInfo
+          ? formatShopNotOpenTodayMessage(shopNotOpenInfo)
+          : serviceAreaInfo
+            ? formatServiceAreaMessage(serviceAreaInfo)
+            : axios.isAxiosError(error)
+              ? getApiErrorMessage(error, 'Unable to place order.')
+              : 'Unable to place order.'
+        if (serviceAreaInfo && !multiShop) {
+          setServiceAreaMessage(message)
+        }
+        failed.push({ shopId: cart.shopId, shopName: cart.shopName, message: serviceAreaInfo && !multiShop ? '' : `${prefix}${message}` })
       }
-
-      clearCart()
-      clearCheckoutDraft(user?.id)
-      navigate(`/order-success/${response.item.id}`, {
-        state: {
-          order: response.item,
-        },
-      })
-    } catch (error) {
-      const shopNotOpenInfo = getShopNotOpenTodayErrorInfo(error)
-      const serviceAreaInfo = getServiceAreaErrorInfo(error)
-
-      if (shopNotOpenInfo) {
-        setSubmitError(formatShopNotOpenTodayMessage(shopNotOpenInfo))
-      } else if (serviceAreaInfo) {
-        setServiceAreaMessage(formatServiceAreaMessage(serviceAreaInfo))
-      } else if (axios.isAxiosError(error)) {
-        setSubmitError(getApiErrorMessage(error, 'Unable to place order.'))
-      } else {
-        setSubmitError('Unable to place order.')
-      }
-    } finally {
-      setIsSubmitting(false)
     }
+
+    // Only the shops that actually produced an order leave the basket.
+    if (succeeded.length > 0) {
+      clearShops(succeeded.map((entry) => entry.shopId))
+    }
+
+    const allPlaced = [...placedOrders, ...succeeded]
+    setPlacedOrders(allPlaced)
+    setIsSubmitting(false)
+
+    if (failed.length === 0 && allPlaced.length > 0) {
+      finalizeCheckout(allPlaced)
+      return
+    }
+
+    if (allPlaced.length === 0 && failed.length === 1) {
+      // A plain single-shop checkout that failed keeps the familiar one-line banner.
+      if (failed[0]!.message) setSubmitError(failed[0]!.message)
+      return
+    }
+
+    setFailedOrders(failed)
   }
 
   if (user && !user.isVerified) {
@@ -1022,7 +1129,7 @@ export function CheckoutPage() {
     )
   }
 
-  if (!hasItems || !shopId || !shopName) {
+  if (!hasItems && placedOrders.length === 0) {
     return (
       <div className="space-y-8">
         <PageHeader
@@ -1099,7 +1206,10 @@ export function CheckoutPage() {
             transition={{ duration: prefersReducedMotion ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
             <p className="font-semibold">
-              {getTodayStatusLabel(cartSummary.todayStatus)} — this shop can&apos;t take orders right now.
+              {getTodayStatusLabel(cartSummary.todayStatus)} —{' '}
+              {carts.length > 1 && cartSummary.notOpenShopName
+                ? `${cartSummary.notOpenShopName} can't take orders right now. Remove it from your basket to order from the other shops.`
+                : "this shop can't take orders right now."}
             </p>
             <p className="mt-1">
               {getTodayStatusMessage({
@@ -1141,6 +1251,52 @@ export function CheckoutPage() {
             transition={{ duration: prefersReducedMotion ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
             {submitError}
+          </motion.section>
+        ) : null}
+
+        {placedOrders.length > 0 || failedOrders.length > 0 ? (
+          <motion.section
+            animate={{ opacity: 1, height: 'auto', y: 0 }}
+            className="overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-amber-900"
+            data-testid="basket-partial-result"
+            exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, height: 0, y: -8 }}
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, height: 0, y: -8 }}
+            key="basket-partial-result"
+            transition={{ duration: prefersReducedMotion ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {placedOrders.length > 0 ? (
+              <p className="font-semibold">
+                Placed: {placedOrders.map((entry) => `${entry.shopName} (#${entry.order.orderNumber})`).join(', ')} — these
+                won&apos;t be placed again.
+              </p>
+            ) : null}
+            {failedOrders.length > 0 ? (
+              <ul className="mt-2 space-y-2">
+                {failedOrders.map((entry) => (
+                  <li key={entry.shopId} className="flex flex-wrap items-center justify-between gap-2">
+                    <span>{entry.message || `${entry.shopName}: could not be placed.`}</span>
+                    <button
+                      className="rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-50"
+                      onClick={() => abandonShop(entry.shopId)}
+                      type="button"
+                    >
+                      Remove {entry.shopName}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {failedOrders.length > 0 ? (
+              <p className="mt-2 text-xs">Fix the above and press &quot;Place My Order&quot; again to retry just those shops.</p>
+            ) : placedOrders.length > 0 ? (
+              <button
+                className="mt-2 rounded-full bg-ink-900 px-4 py-2 text-xs font-semibold text-white"
+                onClick={() => finalizeCheckout(placedOrders)}
+                type="button"
+              >
+                View placed orders
+              </button>
+            ) : null}
           </motion.section>
         ) : null}
       </AnimatePresence>
@@ -1465,10 +1621,29 @@ export function CheckoutPage() {
 
               <div className="space-y-6 p-8">
                 <div className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-ink-400">Shop</span>
-                    <span className="font-bold text-ink-900">{shopName}</span>
-                  </div>
+                  {carts.map((cart) => {
+                    const summary = shopSummaries[cart.shopId]
+                    return (
+                      <div key={cart.shopId} className="text-sm" data-testid="checkout-shop-line">
+                        <div className="flex justify-between">
+                          <span className="text-ink-400">{carts.length > 1 ? cart.shopName : 'Shop'}</span>
+                          <span className="font-bold text-ink-900">
+                            {carts.length > 1
+                              ? formatCurrency(cart.items.reduce((sum, item) => sum + item.price * item.quantity, 0))
+                              : cart.shopName}
+                          </span>
+                        </div>
+                        {carts.length > 1 && summary ? (
+                          <p className="mt-0.5 text-[11px] text-ink-400">
+                            Delivery {summary.deliveryFee > 0 ? formatCurrency(summary.deliveryFee) : 'free'}
+                            {summary.deliveryCluster && summary.deliveryCluster.shopIds.length > 1
+                              ? ` · shares one trip (${summary.deliveryCluster.routeKm} km) with ${summary.deliveryCluster.shopIds.length - 1} other shop${summary.deliveryCluster.shopIds.length > 2 ? 's' : ''}`
+                              : ''}
+                          </p>
+                        ) : null}
+                      </div>
+                    )
+                  })}
                   <div className="flex justify-between text-sm">
                     <span className="text-ink-400">Subtotal</span>
                     <span className="font-bold text-ink-900">{formatCurrency(subtotal)}</span>

@@ -273,6 +273,10 @@ export interface PublicCartValidationResponse {
       /** Whole rupees. Already subtracted from `deliveryFee` when SAVER was applied; otherwise
        *  what choosing Saver WOULD save. */
       saverDiscount?: number
+      /** Multi-shop basket (the caller sent `basketShopIds`): non-null when this shop's delivery
+       *  shares ONE trip with the other shops listed — `deliveryFee` is then this shop's share of
+       *  that single charge, not a full fee. Optional for older backends. */
+      deliveryCluster?: { shopIds: string[]; routeKm: number; independentFee: number } | null
       /** 0 / 20 / 40 (rupees) — rain/weather-driven delivery surcharge. */
       weatherSurchargeFee: number
       /** e.g. "Clear" / "Rain" / "Thunderstorm" / "unknown". */
@@ -334,5 +338,40 @@ export interface PublicTrendingResponse {
     shopsFailed: number
     strategy: string
     source: string
+  }
+}
+
+/** One delivery charge of a basket: shops close enough together for one trip share it. */
+export interface DeliveryQuoteCluster {
+  shopIds: string[]
+  shopNames: string[]
+  fee: number
+  routeKm: number
+  combined: boolean
+  explanation: string
+}
+
+export interface DeliveryQuoteShop {
+  shopId: string
+  shopName: string
+  /** This shop's `Order.deliveryFee`. Per-shop fees always add up to exactly `total`. */
+  fee: number
+  distanceKm: number | null
+  clusterIndex: number | null
+  /** True when `fee` is the shop's flat default rather than a measured, distance-based amount. */
+  isEstimate: boolean
+  independentFee: number
+}
+
+/** POST /api/public/delivery-quote — the real, distance-based delivery cost of a whole basket. */
+export interface DeliveryQuoteResponse {
+  item: {
+    total: number
+    independentTotal: number
+    savings: number
+    currencyCode: string
+    clusters: DeliveryQuoteCluster[]
+    perShop: DeliveryQuoteShop[]
+    pricedShopIds: string[]
   }
 }

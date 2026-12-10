@@ -19,15 +19,24 @@ export interface CartItem {
   quantity: number
 }
 
+/** One shop's section of the multi-shop basket (see store/cartStore.ts). */
+export interface ShopCart {
+  shopId: string
+  shopName: string
+  /** When this shop first entered the basket — sections are listed oldest first. */
+  addedAt: number
+  items: CartItem[]
+}
+
+/** A whole replacement for ONE shop's section. */
 export interface CartSnapshot {
-  shopId: string | null
-  shopName: string | null
+  shopId: string
+  shopName: string
   items: CartItem[]
 }
 
 export interface CartAddResult {
   added: boolean
-  replaced: boolean
-  requiresConfirmation: boolean
-  conflictShopName: string | null
+  /** The shop section the item landed in; null when nothing was added (out of stock). */
+  shopId: string | null
 }

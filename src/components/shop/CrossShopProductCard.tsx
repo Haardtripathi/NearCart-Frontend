@@ -5,7 +5,7 @@ import { StatusPill } from '@/components/StatusPill'
 import { QuantityControl } from '@/components/cart/QuantityControl'
 import { ProductImage } from '@/components/shop/ProductImage'
 import { VariantPickerModal } from '@/components/shop/VariantPickerModal'
-import { useCartStore } from '@/store/cartStore'
+import { useCartStore, useShopCart } from '@/store/cartStore'
 import type {
   PublicCatalogVariant,
   PublicSearchResultItem,
@@ -62,11 +62,17 @@ function createCartItem(
  * visual language as `ProductCard`, but also shows/links the product's shop, since these items
  * are pulled from many shops at once.
  */
+const EMPTY_ITEMS: CartItem[] = []
+
 export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
   const [isVariantPickerOpen, setIsVariantPickerOpen] = useState(false)
-  const { items, addItem, increaseQty, decreaseQty, updateQty } = useCartStore(
-    (state) => state,
-  )
+  const shopId = product.shop.id
+  const items = useShopCart(shopId)?.items ?? EMPTY_ITEMS
+  const addItem = useCartStore((state) => state.addItem)
+  const increaseQty = (cartItemId: string) => useCartStore.getState().increaseQty(shopId, cartItemId)
+  const decreaseQty = (cartItemId: string) => useCartStore.getState().decreaseQty(shopId, cartItemId)
+  const updateQty = (cartItemId: string, quantity: number) =>
+    useCartStore.getState().updateQty(shopId, cartItemId, quantity)
 
   const showMrp = (product.mrp ?? 0) > product.price
   const isOutOfStock = product.stockStatus === 'OUT_OF_STOCK'
@@ -83,20 +89,10 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
       .map((item) => [item.variantId as string, item.quantity]),
   )
 
+  // Multi-shop basket: a product from another shop just opens that shop's own section — no
+  // "clear your cart?" prompt any more (see store/cartStore.ts).
   function addCartItem(cartItem: CartItem) {
-    const result = addItem(cartItem)
-
-    if (!result.requiresConfirmation) {
-      return
-    }
-
-    const didConfirm = window.confirm(
-      `Your cart already contains items from ${result.conflictShopName ?? 'another shop'}. Clear that cart and add this item instead?`,
-    )
-
-    if (didConfirm) {
-      addItem(cartItem, { forceReplace: true })
-    }
+    addItem(cartItem)
   }
 
   return (

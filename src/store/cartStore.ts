@@ -1,182 +1,275 @@
+import { useMemo } from 'react'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
-import type { CartAddResult, CartItem, CartSnapshot } from '@/types/cart'
+import type { CartAddResult, CartItem, CartSnapshot, ShopCart } from '@/types/cart'
 
-interface AddItemOptions {
-  forceReplace?: boolean
+/**
+ * MULTI-SHOP BASKET — parity with NearCart/mobile's store/cart.store.ts (2026-12-10).
+ *
+ * This used to be a single-shop cart: adding a product from a second shop asked to WIPE the
+ * existing cart, so the web could never place the multi-shop baskets the mobile app supports
+ * (one checkout, one `checkoutGroupId`, combined delivery / Saver). The container is now a basket
+ * of per-shop carts keyed by shopId.
+ *
+ * What did NOT change: each shop is still its own order. `POST /public/cart/validate` and
+ * `POST /orders` are per-shop; the checkout places one order per shop, all carrying the same
+ * `basketShopIds` + `checkoutGroupId` so the server prices the shared delivery and can keep them on
+ * one driver. This store only groups them on the client.
+ *
+ * Item-level rules are unchanged: items are keyed `${productId}:${variantId}` within a shop, and
+ * every quantity write goes through `clampQuantity`.
+ */
+
+export interface BasketState {
+  /** Keyed by shopId. A shop with no items left is deleted from the map, never kept empty. */
+  carts: Record<string, ShopCart>
 }
 
-interface CartStore extends CartSnapshot {
-  addItem: (item: CartItem, options?: AddItemOptions) => CartAddResult
-  removeItem: (cartItemId: string) => void
-  increaseQty: (cartItemId: string) => void
-  decreaseQty: (cartItemId: string) => void
-  updateQty: (cartItemId: string, quantity: number) => void
-  replaceCart: (snapshot: CartSnapshot) => void
+interface CartStore extends BasketState {
+  addItem: (item: CartItem) => CartAddResult
+  removeItem: (shopId: string, cartItemId: string) => void
+  increaseQty: (shopId: string, cartItemId: string) => void
+  decreaseQty: (shopId: string, cartItemId: string) => void
+  updateQty: (shopId: string, cartItemId: string, quantity: number) => void
+  /** Replaces ONE shop's section wholesale, leaving every other shop's section untouched. */
+  replaceShopCart: (snapshot: CartSnapshot) => void
+  removeShop: (shopId: string) => void
+  /** Clears only the listed shops — the partial-success path after a multi-shop checkout. */
+  clearShops: (shopIds: string[]) => void
   clearCart: () => void
+  /** Whole-basket totals (every shop). */
   getCartCount: () => number
   getCartSubtotal: () => number
 }
 
-const initialCartState: CartSnapshot = {
-  shopId: null,
-  shopName: null,
-  items: [],
-}
+const initialBasketState: BasketState = { carts: {} }
 
-function clampQuantity(item: CartItem, quantity: number) {
+function clampQuantity(item: Pick<CartItem, 'stockQty'>, quantity: number) {
   const normalizedQuantity = Number.isFinite(quantity) ? Math.floor(quantity) : 1
   // Cap at whatever stock actually remains — when an item has gone out of stock (stockQty 0)
-  // since it was added, the floor must drop to 0 too, not stay pinned at 1. A hardcoded
-  // `Math.max(1, item.stockQty)` here previously meant a 0-stock item could never be clamped
-  // below quantity 1, silently keeping an unavailable item "active" in the cart.
+  // since it was added, the floor must drop to 0 too, not stay pinned at 1, or an unavailable
+  // item stays "active" in the cart forever.
   const maxQuantity = Math.max(0, item.stockQty)
   const minQuantity = maxQuantity > 0 ? 1 : 0
 
   return Math.min(Math.max(minQuantity, normalizedQuantity), maxQuantity)
 }
 
-function withUpdatedItemQuantity(
-  items: CartItem[],
-  cartItemId: string,
-  updater: (item: CartItem) => number,
-) {
+/** Rebuilds one shop's section with `items`, dropping the section entirely when nothing is left. */
+function withShopItems(carts: Record<string, ShopCart>, shopId: string, items: CartItem[]): Record<string, ShopCart> {
+  const existing = carts[shopId]
+  if (!existing) return carts
+
+  const next = { ...carts }
+  if (items.length === 0) {
+    delete next[shopId]
+    return next
+  }
+  next[shopId] = { ...existing, items }
+  return next
+}
+
+function mapShopItemQuantity(items: CartItem[], cartItemId: string, updater: (item: CartItem) => number): CartItem[] {
   return items.map((item) =>
-    item.cartItemId === cartItemId
-      ? {
-          ...item,
-          quantity: clampQuantity(item, updater(item)),
-        }
-      : item,
+    item.cartItemId === cartItemId ? { ...item, quantity: clampQuantity(item, updater(item)) } : item,
   )
+}
+
+function shopCartSubtotal(cart: ShopCart | undefined): number {
+  return (cart?.items ?? []).reduce((subtotal, item) => subtotal + item.price * item.quantity, 0)
+}
+
+export function selectShopCarts(state: BasketState): ShopCart[] {
+  return Object.values(state.carts).sort((a, b) => a.addedAt - b.addedAt)
+}
+
+export function selectBasketCount(state: BasketState): number {
+  return Object.values(state.carts).reduce(
+    (total, cart) => total + cart.items.reduce((sum, item) => sum + item.quantity, 0),
+    0,
+  )
+}
+
+export function selectBasketSubtotal(state: BasketState): number {
+  return Object.values(state.carts).reduce((total, cart) => total + shopCartSubtotal(cart), 0)
+}
+
+export function getShopCartSubtotal(cart: ShopCart | undefined): number {
+  return shopCartSubtotal(cart)
 }
 
 export const useCartStore = create<CartStore>()(
   persist(
     (set, get) => ({
-      ...initialCartState,
-      addItem: (item, options) => {
+      ...initialBasketState,
+      addItem: (item) => {
         if (item.stockStatus === 'OUT_OF_STOCK' || item.stockQty <= 0) {
-          return {
-            added: false,
-            replaced: false,
-            requiresConfirmation: false,
-            conflictShopName: null,
-          }
+          return { added: false, shopId: null }
         }
 
-        const state = get()
-        const hasDifferentShopItems =
-          state.items.length > 0 && state.shopId !== item.shopId
+        const nextItem = { ...item, quantity: clampQuantity(item, item.quantity) }
 
-        if (hasDifferentShopItems && !options?.forceReplace) {
-          return {
-            added: false,
-            replaced: false,
-            requiresConfirmation: true,
-            conflictShopName: state.shopName,
-          }
-        }
-
-        const nextItem = {
-          ...item,
-          quantity: clampQuantity(item, item.quantity),
-        }
-
-        set((currentState) => {
-          const baseItems = options?.forceReplace ? [] : currentState.items
-          const existingItem = baseItems.find(
-            (cartItem) => cartItem.cartItemId === nextItem.cartItemId,
-          )
+        set((state) => {
+          const existingCart = state.carts[nextItem.shopId]
+          // No cross-shop conflict any more: a product from a shop that isn't in the basket yet
+          // simply opens that shop's own section.
+          const baseItems = existingCart?.items ?? []
+          const existingItem = baseItems.find((cartItem) => cartItem.cartItemId === nextItem.cartItemId)
 
           const items = existingItem
             ? baseItems.map((cartItem) =>
                 cartItem.cartItemId === nextItem.cartItemId
-                  ? {
-                      ...cartItem,
-                      ...nextItem,
-                      quantity: clampQuantity(
-                        nextItem,
-                        cartItem.quantity + nextItem.quantity,
-                      ),
-                    }
+                  ? { ...cartItem, ...nextItem, quantity: clampQuantity(nextItem, cartItem.quantity + nextItem.quantity) }
                   : cartItem,
               )
             : [...baseItems, nextItem]
 
           return {
-            shopId: nextItem.shopId,
-            shopName: nextItem.shopName,
-            items,
+            carts: {
+              ...state.carts,
+              [nextItem.shopId]: {
+                shopId: nextItem.shopId,
+                shopName: nextItem.shopName,
+                addedAt: existingCart?.addedAt ?? Date.now(),
+                items,
+              },
+            },
           }
         })
 
-        return {
-          added: true,
-          replaced: hasDifferentShopItems,
-          requiresConfirmation: false,
-          conflictShopName: hasDifferentShopItems ? state.shopName : null,
-        }
+        return { added: true, shopId: nextItem.shopId }
       },
-      removeItem: (cartItemId) => {
+      removeItem: (shopId, cartItemId) => {
+        set((state) => ({
+          carts: withShopItems(
+            state.carts,
+            shopId,
+            (state.carts[shopId]?.items ?? []).filter((item) => item.cartItemId !== cartItemId),
+          ),
+        }))
+      },
+      increaseQty: (shopId, cartItemId) => {
+        set((state) => ({
+          carts: withShopItems(
+            state.carts,
+            shopId,
+            mapShopItemQuantity(state.carts[shopId]?.items ?? [], cartItemId, (item) =>
+              Math.min(item.quantity + 1, item.stockQty),
+            ),
+          ),
+        }))
+      },
+      decreaseQty: (shopId, cartItemId) => {
+        set((state) => ({
+          carts: withShopItems(
+            state.carts,
+            shopId,
+            mapShopItemQuantity(state.carts[shopId]?.items ?? [], cartItemId, (item) => Math.max(1, item.quantity - 1)),
+          ),
+        }))
+      },
+      updateQty: (shopId, cartItemId, quantity) => {
+        set((state) => ({
+          carts: withShopItems(
+            state.carts,
+            shopId,
+            mapShopItemQuantity(state.carts[shopId]?.items ?? [], cartItemId, () => quantity),
+          ),
+        }))
+      },
+      replaceShopCart: (snapshot) => {
         set((state) => {
-          const items = state.items.filter((item) => item.cartItemId !== cartItemId)
-
+          const items = snapshot.items
+            .map((item) => ({ ...item, quantity: clampQuantity(item, item.quantity) }))
+            .filter((item) => item.quantity > 0)
           if (items.length === 0) {
-            return initialCartState
+            const next = { ...state.carts }
+            delete next[snapshot.shopId]
+            return { carts: next }
           }
-
-          return { items }
+          return {
+            carts: {
+              ...state.carts,
+              [snapshot.shopId]: {
+                shopId: snapshot.shopId,
+                shopName: snapshot.shopName,
+                addedAt: state.carts[snapshot.shopId]?.addedAt ?? Date.now(),
+                items,
+              },
+            },
+          }
         })
       },
-      increaseQty: (cartItemId) => {
-        set((state) => ({
-          items: withUpdatedItemQuantity(state.items, cartItemId, (item) =>
-            Math.min(item.quantity + 1, item.stockQty),
-          ),
-        }))
-      },
-      decreaseQty: (cartItemId) => {
-        set((state) => ({
-          items: withUpdatedItemQuantity(state.items, cartItemId, (item) =>
-            Math.max(1, item.quantity - 1),
-          ),
-        }))
-      },
-      updateQty: (cartItemId, quantity) => {
-        set((state) => ({
-          items: withUpdatedItemQuantity(state.items, cartItemId, () => quantity),
-        }))
-      },
-      replaceCart: (snapshot) => {
-        set({
-          ...snapshot,
-          items: snapshot.items.map((item) => ({
-            ...item,
-            quantity: clampQuantity(item, item.quantity),
-          })),
+      removeShop: (shopId) => {
+        set((state) => {
+          if (!state.carts[shopId]) return state
+          const next = { ...state.carts }
+          delete next[shopId]
+          return { carts: next }
         })
       },
-      clearCart: () => {
-        set(initialCartState)
+      clearShops: (shopIds) => {
+        set((state) => {
+          const next = { ...state.carts }
+          shopIds.forEach((shopId) => delete next[shopId])
+          return { carts: next }
+        })
       },
-      getCartCount: () =>
-        get().items.reduce((total, item) => total + item.quantity, 0),
-      getCartSubtotal: () =>
-        get().items.reduce(
-          (subtotal, item) => subtotal + item.price * item.quantity,
-          0,
-        ),
+      clearCart: () => set({ carts: {} }),
+      getCartCount: () => selectBasketCount(get()),
+      getCartSubtotal: () => selectBasketSubtotal(get()),
     }),
     {
       name: 'nearkart-cart',
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({
-        shopId: state.shopId,
-        shopName: state.shopName,
-        items: state.items,
-      }),
+      // v2 = multi-shop basket. Anything below is the old single-shop `{shopId, shopName, items}`
+      // snapshot (v0 = the original unversioned store), folded into the basket by `migrate` so a
+      // deploy never drops a cart a customer already built.
+      version: 2,
+      partialize: (state) => ({ carts: state.carts }),
+      migrate: (persistedState, version) => {
+        if (version >= 2) {
+          return persistedState as BasketState
+        }
+
+        const legacy = persistedState as
+          | Partial<{ shopId: string | null; shopName: string | null; items: CartItem[] }>
+          | undefined
+        const legacyItems = Array.isArray(legacy?.items) ? legacy.items : []
+        const shopId = legacy?.shopId ?? legacyItems[0]?.shopId ?? null
+        if (!shopId || legacyItems.length === 0) {
+          return initialBasketState
+        }
+
+        return {
+          carts: {
+            [shopId]: {
+              shopId,
+              shopName: legacy?.shopName ?? legacyItems[0]?.shopName ?? 'Shop',
+              addedAt: Date.now(),
+              items: legacyItems,
+            },
+          },
+        } satisfies BasketState
+      },
     },
   ),
 )
+
+/** Every shop section, oldest-added first. */
+export function useShopCarts(): ShopCart[] {
+  const carts = useCartStore((state) => state.carts)
+  return useMemo(() => selectShopCarts({ carts }), [carts])
+}
+
+/** One shop's section (undefined when that shop has nothing in the basket). */
+export function useShopCart(shopId: string | null | undefined): ShopCart | undefined {
+  return useCartStore((state) => (shopId ? state.carts[shopId] : undefined))
+}
+
+/** Every item across every shop. */
+export function useBasketItems(): CartItem[] {
+  const carts = useCartStore((state) => state.carts)
+  return useMemo(() => selectShopCarts({ carts }).flatMap((cart) => cart.items), [carts])
+}

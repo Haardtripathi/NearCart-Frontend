@@ -1,5 +1,6 @@
 import { httpClient } from '@/api/http'
 import type {
+  DeliveryQuoteResponse,
   DeliverySpeed,
   PublicCartValidationResponse,
   PublicCatalogProductResponse,
@@ -151,11 +152,26 @@ export async function validateCart(payload: {
   // Saver delivery — applied only where the shop reports `saverAvailable`; the summary echoes
   // what was actually applied.
   deliverySpeed?: DeliverySpeed
+  // Multi-shop basket: every shop being checked out together, so the summary quotes this shop's
+  // share of a combined delivery exactly as `POST /orders` will charge it.
+  basketShopIds?: string[]
 }) {
   const { data } = await httpClient.post<PublicCartValidationResponse>(
     '/public/cart/validate',
     payload,
   )
+
+  return data
+}
+
+/** POST /api/public/delivery-quote — what a multi-shop basket costs to deliver to one location,
+ *  with shops close to each other charged as one trip. */
+export async function getDeliveryQuote(shopIds: string[], lat: number, lng: number) {
+  const { data } = await httpClient.post<DeliveryQuoteResponse>('/public/delivery-quote', {
+    shopIds: [...shopIds].sort(),
+    lat,
+    lng,
+  })
 
   return data
 }

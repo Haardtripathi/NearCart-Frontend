@@ -11,7 +11,7 @@ import { ShopReviewsSection } from '@/components/shop/ShopReviewsSection'
 import { LoadMoreButton } from '@/components/shared/LoadMoreButton'
 import { StaggerGrid, StaggerItem } from '@/components/shared/StaggerGrid'
 import { useDeliveryCoordinates } from '@/hooks/useDeliveryCoordinates'
-import { useCartStore } from '@/store/cartStore'
+import { getShopCartSubtotal, useCartStore, useShopCart, useShopCarts } from '@/store/cartStore'
 import type { PublicCatalogProduct, PublicCatalogVariant, PublicShopDetail } from '@/types/api'
 import type { CartItem } from '@/types/cart'
 import { formatLiveEta, getLiveEtaTone } from '@/utils/deliveryEta'
@@ -77,6 +77,8 @@ function createCartItem(
   }
 }
 
+const EMPTY_CART_ITEMS: CartItem[] = []
+
 export function ShopDetailsPage() {
   const { shopId = '' } = useParams()
   // `?search=` prefills the in-shop search and `?inStock=1` the in-stock toggle — cross-shop
@@ -110,17 +112,16 @@ export function ShopDetailsPage() {
   // Bumped on every fresh (page-1) load, so a "Load more" still in flight from the previous
   // filters/shop can't append its products to the new list.
   const catalogGenerationRef = useRef(0)
-  const {
-    shopId: cartShopId,
-    shopName: cartShopName,
-    items,
-    addItem,
-    increaseQty,
-    decreaseQty,
-    updateQty,
-    getCartCount,
-    getCartSubtotal,
-  } = useCartStore((state) => state)
+  // Multi-shop basket: this page works on THIS shop's section; other shops' sections stay as they
+  // are and are ordered together at checkout (see store/cartStore.ts).
+  const shopCart = useShopCart(shop?.id)
+  const items = shopCart?.items ?? EMPTY_CART_ITEMS
+  const otherShopCarts = useShopCarts().filter((cart) => cart.shopId !== shop?.id)
+  const addItem = useCartStore((state) => state.addItem)
+  const increaseQty = (cartItemId: string) => shop && useCartStore.getState().increaseQty(shop.id, cartItemId)
+  const decreaseQty = (cartItemId: string) => shop && useCartStore.getState().decreaseQty(shop.id, cartItemId)
+  const updateQty = (cartItemId: string, quantity: number) =>
+    shop && useCartStore.getState().updateQty(shop.id, cartItemId, quantity)
 
   // Bug found in full sweep: ShopDetailsPage stays mounted (React Router reuses the component,
   // only `:shopId` changes) when a customer navigates from one shop straight to another WITHOUT
@@ -253,20 +254,9 @@ export function ShopDetailsPage() {
     }))
   }
 
+  // No "clear your cart?" prompt any more: another shop's product opens its own basket section.
   function addCartItem(cartItem: CartItem) {
-    const result = addItem(cartItem)
-
-    if (!result.requiresConfirmation) {
-      return
-    }
-
-    const didConfirm = window.confirm(
-      `Your cart already contains items from ${result.conflictShopName ?? 'another shop'}. Clear that cart and add this item instead?`,
-    )
-
-    if (didConfirm) {
-      addItem(cartItem, { forceReplace: true })
-    }
+    addItem(cartItem)
   }
 
   function handleAddToCart(product: PublicCatalogProduct) {
@@ -285,8 +275,8 @@ export function ShopDetailsPage() {
     addCartItem(createCartItem(shop, product, variant))
   }
 
-  const cartCount = getCartCount()
-  const cartSubtotal = getCartSubtotal()
+  const cartCount = items.reduce((total, item) => total + item.quantity, 0)
+  const cartSubtotal = getShopCartSubtotal(shopCart)
   const isShopOpenToday = shop ? shop.todayStatus === 'OPEN' : true
   const todayStatusMessage = shop ? getTodayStatusMessage(shop) : null
 
@@ -530,8 +520,8 @@ export function ShopDetailsPage() {
 
               <div className="space-y-6 p-8">
                 <p className="text-sm leading-relaxed text-ink-500">
-                  {cartCount > 0 && cartShopName
-                    ? `You're ordering from ${cartShopName}. Items are revalidated at checkout.`
+                  {cartCount > 0 && shop
+                    ? `You're ordering from ${shop.name}. Items are revalidated at checkout.`
                     : 'Add fresh groceries from this catalog to see your order subtotal here.'}
                 </p>
 
@@ -615,12 +605,14 @@ export function ShopDetailsPage() {
               </article>
             )}
 
-            {cartShopId && cartShopId !== shop?.id ? (
-              <div className="rounded-2xl border border-sun-200 bg-sun-50 p-4 shadow-sm ring-1 ring-sun-100">
+            {otherShopCarts.length > 0 ? (
+              <div className="rounded-2xl border border-nearkart-100 bg-nearkart-50/60 p-4 shadow-sm">
                 <div className="flex gap-3">
-                  <span className="text-sun-600">⚠️</span>
-                  <p className="text-xs font-medium leading-relaxed text-sun-900">
-                    Your cart has items from <span className="font-bold">{cartShopName}</span>. Adding items here will ask to clear your current cart.
+                  <span>🧺</span>
+                  <p className="text-xs font-medium leading-relaxed text-ink-700">
+                    Your basket also has items from{' '}
+                    <span className="font-bold">{otherShopCarts.map((cart) => cart.shopName).join(', ')}</span>. Each shop
+                    is its own order, placed together at checkout — shops close to each other share one delivery.
                   </p>
                 </div>
               </div>

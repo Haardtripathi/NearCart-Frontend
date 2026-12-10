@@ -63,6 +63,9 @@ export interface CreateOrderPayload extends CheckoutFormValues {
       expectedMrp?: number | null
     }
   >
+  /** Multi-shop basket: every shop checked out together (identifiers only — the server re-derives
+   *  the shared delivery and charges this order its share). */
+  basketShopIds?: string[]
   /** STANDARD (default) or SAVER. The server ignores SAVER where it isn't available. */
   deliverySpeed?: DeliverySpeed
   /** One random id per checkout attempt, the same on every shop's POST /orders of that checkout.
@@ -196,6 +199,12 @@ export interface Order {
   driverPhone: string | null
   driverVehicleType: string | null
   driverAssignedAt: string | null
+  /** Order detail only. When the driver accepted the delivery; null while the offer is still
+   *  unanswered (show "Finding a driver…", not the offered driver's name). Undefined on an older
+   *  backend. */
+  driverAcceptedAt?: string | null
+  /** Order detail only. The reason the shop gave for rejecting the order, if any. */
+  rejectionReason?: string | null
   createdAt: string
   updatedAt: string
   /** True only while `status === 'PENDING_CONFIRMATION'` — drives whether a cancel button shows. */

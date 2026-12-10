@@ -19,6 +19,30 @@ import { formatWeatherSurchargeLabel } from '@/utils/weatherSurcharge'
 // one of these, nothing about it changes server-side anymore, so polling for updates is pointless.
 const TERMINAL_ORDER_STATUSES = new Set<Order['status']>(['DELIVERED', 'REJECTED', 'CANCELLED'])
 
+const PRE_PICKUP_STATUSES = new Set<Order['status']>(['ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP'])
+
+/**
+ * "Finding a driver…" while an offer is out but unanswered — the backend names the offered driver
+ * straight away, and showing that name read as "X is coming" even when X then declined. Only once
+ * the driver accepts (`driverAcceptedAt`) do we say who is on the way. Null when there's nothing
+ * to say (no driver step yet, already picked up, or an older backend without the field).
+ */
+function describeDriverStatus(order: Order): { text: string; waiting: boolean } | null {
+  if (order.status === 'OUT_FOR_DELIVERY') {
+    return order.driverName ? { text: `${order.driverName} is on the way to you`, waiting: false } : null
+  }
+  if (!PRE_PICKUP_STATUSES.has(order.status) || order.driverAcceptedAt === undefined) {
+    return null
+  }
+  if (order.driverName && order.driverAcceptedAt) {
+    return { text: `${order.driverName} is on the way to pick up your order`, waiting: false }
+  }
+  if (order.driverName || order.status === 'READY_FOR_PICKUP') {
+    return { text: 'Finding a driver…', waiting: true }
+  }
+  return null
+}
+
 // How often to silently re-check order status while this page is open and the order is still
 // active. 18s: frequent enough to feel close to live for a customer watching their order, not so
 // frequent it meaningfully increases backend load for a single open tab.
@@ -27,7 +51,8 @@ const ORDER_POLL_INTERVAL_MS = 18_000
 export function OrderDetailsPage() {
   const { orderId = '' } = useParams()
   const navigate = useNavigate()
-  const { items: cartItems, replaceCart } = useCartStore((state) => state)
+  const cartsByShop = useCartStore((state) => state.carts)
+  const replaceShopCart = useCartStore((state) => state.replaceShopCart)
   const [order, setOrder] = useState<Order | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -211,7 +236,8 @@ export function OrderDetailsPage() {
         return
       }
 
-      replaceCart({
+      // Multi-shop basket: only this shop's section is replaced; other shops stay in the basket.
+      replaceShopCart({
         shopId: validation.item.shop.id,
         shopName: validation.item.shop.name,
         items: appliedItems.map((item) => ({
@@ -247,9 +273,10 @@ export function OrderDetailsPage() {
       return
     }
 
-    if (cartItems.length > 0 && cartItems[0]?.shopId !== order.shopId) {
+    const existingSection = cartsByShop[order.shopRecordId ?? ''] ?? cartsByShop[order.shopId]
+    if (existingSection && existingSection.items.length > 0) {
       const confirmed = window.confirm(
-        `Your cart already has items from ${cartItems[0]?.shopName ?? 'another shop'}. Replace it with items from this order instead?`,
+        `Your basket already has items from ${existingSection.shopName}. Replace them with the items from this order?`,
       )
 
       if (!confirmed) {
@@ -259,6 +286,8 @@ export function OrderDetailsPage() {
 
     void performReorder()
   }
+
+  const driverStatus = order ? describeDriverStatus(order) : null
 
   return (
     <div className="space-y-12">
@@ -346,6 +375,31 @@ export function OrderDetailsPage() {
                 <p className="text-sm font-bold text-ink-900">{order.shopName}</p>
               </div>
             </div>
+
+            {order.status === 'REJECTED' && order.rejectionReason ? (
+              <div className="rounded-[2.5rem] border border-rose-200 bg-rose-50/60 p-8 shadow-sm">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Order declined</p>
+                <h3 className="mt-1 font-display text-xl font-bold text-ink-900">{order.shopName} couldn't accept your order</h3>
+                <p className="mt-2 text-sm text-ink-600">Reason given by the shop: “{order.rejectionReason}”</p>
+              </div>
+            ) : null}
+
+            {driverStatus ? (
+              <div
+                className={`rounded-[2.5rem] border p-6 shadow-sm ${
+                  driverStatus.waiting ? 'border-amber-200 bg-amber-50/60' : 'border-nearkart-100 bg-nearkart-50/40'
+                }`}
+              >
+                <p
+                  className={`text-[10px] font-bold uppercase tracking-wider ${
+                    driverStatus.waiting ? 'text-amber-700' : 'text-nearkart-600'
+                  }`}
+                >
+                  Delivery partner
+                </p>
+                <p className="mt-1 text-base font-bold text-ink-900">{driverStatus.text}</p>
+              </div>
+            ) : null}
 
             {order.partialFulfilment?.state === 'AWAITING_CUSTOMER' ? (
               <div className="rounded-[2.5rem] border border-amber-200 bg-amber-50/60 p-8 shadow-sm">
@@ -486,7 +540,7 @@ export function OrderDetailsPage() {
             {/* Driver Info — only once a driver has actually been assigned (typically at/after
                 READY_FOR_PICKUP); the backend already returns these fields on every order, they
                 were just never rendered anywhere in this app until now. */}
-            {order.driverName ? (
+            {order.driverName && order.driverAcceptedAt !== null ? (
               <article className="rounded-3xl border border-nearkart-100 bg-nearkart-50/40 p-6 shadow-sm">
                 <h4 className="mb-4 text-[10px] font-bold uppercase tracking-wider text-nearkart-600">
                   Delivery Driver
