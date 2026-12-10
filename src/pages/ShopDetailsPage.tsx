@@ -10,6 +10,7 @@ import { ShopImage } from '@/components/shop/ShopImage'
 import { ShopReviewsSection } from '@/components/shop/ShopReviewsSection'
 import { LoadMoreButton } from '@/components/shared/LoadMoreButton'
 import { StaggerGrid, StaggerItem } from '@/components/shared/StaggerGrid'
+import { useDeliveryCoordinates } from '@/hooks/useDeliveryCoordinates'
 import { useCartStore } from '@/store/cartStore'
 import type { PublicCatalogProduct, PublicCatalogVariant, PublicShopDetail } from '@/types/api'
 import type { CartItem } from '@/types/cart'
@@ -84,6 +85,11 @@ export function ShopDetailsPage() {
   const [searchParams] = useSearchParams()
   const urlSearch = searchParams.get('search') ?? ''
   const urlInStockOnly = searchParams.get('inStock') === '1'
+  // Same delivery point the shop list uses, so the "Delivery fare" here is the distance-based fee
+  // checkout charges rather than the shop's flat default (the list said ₹23, this page said ₹20).
+  const { coordinates } = useDeliveryCoordinates()
+  const latitude = coordinates?.latitude
+  const longitude = coordinates?.longitude
   const [shop, setShop] = useState<PublicShopDetail | null>(null)
   const [products, setProducts] = useState<PublicCatalogProduct[]>([])
   const [categories, setCategories] = useState<
@@ -163,6 +169,8 @@ export function ShopDetailsPage() {
           sort: filters.sort,
           page: 1,
           limit: CATALOG_PAGE_SIZE,
+          lat: latitude,
+          lng: longitude,
         })
 
         if (!isMounted) {
@@ -194,7 +202,7 @@ export function ShopDetailsPage() {
     return () => {
       isMounted = false
     }
-  }, [filters, shopId])
+  }, [filters, shopId, latitude, longitude])
 
   async function handleLoadMoreProducts() {
     const generation = catalogGenerationRef.current
@@ -210,6 +218,8 @@ export function ShopDetailsPage() {
         sort: filters.sort,
         page: nextPage,
         limit: CATALOG_PAGE_SIZE,
+        lat: latitude,
+        lng: longitude,
       })
 
       if (generation !== catalogGenerationRef.current) {
