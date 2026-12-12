@@ -71,6 +71,7 @@ export interface CreateOrderPayload extends CheckoutFormValues {
   /** One random id per checkout attempt, the same on every shop's POST /orders of that checkout.
    *  Must match /^[A-Za-z0-9_-]{8,64}$/. */
   checkoutGroupId?: string
+  checkoutRequestId?: string
 }
 
 export interface OrderItem {
@@ -168,6 +169,7 @@ export interface Order {
   deliverySpeed?: DeliverySpeed
   saverDiscount?: number
   checkoutGroupId?: string | null
+  inventorySyncStatus?: 'SYNCED' | 'PENDING' | 'FAILED' | 'NOT_APPLICABLE' | null
   /** True when this order was priced as one shared trip with other shops' orders. */
   combinedDelivery?: boolean
   /** 0 / 20 / 40 (rupees), snapshotted at order-placement time. */
@@ -225,6 +227,7 @@ export interface OrderPreview {
   customerUserId: string | null
   shopId: string
   shopName: string
+  inventorySyncStatus?: Order['inventorySyncStatus']
   status: OrderStatus
   paymentStatus: PaymentStatus
   paymentMethod: PaymentMethod

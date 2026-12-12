@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 
 import brandMark from '@/assets/nearkart-mark.svg'
 import { StatusPill } from '@/components/StatusPill'
@@ -19,6 +19,7 @@ const navigationByRole = {
     { label: 'Profile', to: '/dashboard/customer/profile' },
     { label: 'Addresses', to: '/dashboard/customer/addresses' },
     { label: 'Orders', to: '/dashboard/customer/orders' },
+    { label: 'Product requests', to: '/product-requests' },
   ],
   SHOP_OWNER: [
     { label: 'Overview', to: '/dashboard/shop-owner' },
@@ -146,9 +147,7 @@ export function DashboardLayout() {
 
           <main>
             <VerifyEmailBanner />
-            <PageTransition>
-              <Outlet />
-            </PageTransition>
+            <PageTransition />
           </main>
         </div>
       </div>

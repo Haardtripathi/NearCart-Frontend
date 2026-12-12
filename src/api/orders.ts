@@ -12,6 +12,13 @@ export async function createOrder(payload: CreateOrderPayload) {
   return data
 }
 
+export async function getCheckoutRequest(shopId: string, requestId: string) {
+  const { data } = await httpClient.get<{ item: OrderResponse['item'] | null }>(
+    `/orders/checkout-requests/${encodeURIComponent(shopId)}/${encodeURIComponent(requestId)}`,
+  )
+  return data
+}
+
 export async function getOrderById(orderId: string) {
   const { data } = await httpClient.get<OrderResponse>(`/orders/${orderId}`)
 

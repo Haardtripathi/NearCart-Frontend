@@ -25,6 +25,7 @@ export interface ShopCart {
   shopName: string
   /** When this shop first entered the basket — sections are listed oldest first. */
   addedAt: number
+  checkoutRequestId?: string
   items: CartItem[]
 }
 

@@ -232,10 +232,12 @@ export function OrdersPage() {
                       <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-nearkart-600">
                         {order.shopName}
                       </span>
-                      <StatusPill
+                      {order.status === 'PENDING_CONFIRMATION' && (order.inventorySyncStatus === 'PENDING' || order.inventorySyncStatus === 'FAILED')
+                        ? <span className="text-sm text-ink-600">Waiting to reach shop</span>
+                        : <StatusPill
                         label={ORDER_STATUS_LABELS[order.status]}
                         tone={ORDER_STATUS_TONES[order.status]}
-                      />
+                      />}
                     </div>
 
                     <div>

@@ -34,6 +34,7 @@ interface CartStore extends BasketState {
   updateQty: (shopId: string, cartItemId: string, quantity: number) => void
   /** Replaces ONE shop's section wholesale, leaving every other shop's section untouched. */
   replaceShopCart: (snapshot: CartSnapshot) => void
+  setCheckoutRequestId: (shopId: string, requestId?: string) => void
   removeShop: (shopId: string) => void
   /** Clears only the listed shops — the partial-success path after a multi-shop checkout. */
   clearShops: (shopIds: string[]) => void
@@ -129,6 +130,7 @@ export const useCartStore = create<CartStore>()(
             carts: {
               ...state.carts,
               [nextItem.shopId]: {
+                ...existingCart,
                 shopId: nextItem.shopId,
                 shopName: nextItem.shopName,
                 addedAt: existingCart?.addedAt ?? Date.now(),
@@ -192,6 +194,7 @@ export const useCartStore = create<CartStore>()(
             carts: {
               ...state.carts,
               [snapshot.shopId]: {
+                ...state.carts[snapshot.shopId],
                 shopId: snapshot.shopId,
                 shopName: snapshot.shopName,
                 addedAt: state.carts[snapshot.shopId]?.addedAt ?? Date.now(),
@@ -199,6 +202,13 @@ export const useCartStore = create<CartStore>()(
               },
             },
           }
+        })
+      },
+      setCheckoutRequestId: (shopId, checkoutRequestId) => {
+        set((state) => {
+          const cart = state.carts[shopId]
+          if (!cart) return state
+          return { carts: { ...state.carts, [shopId]: { ...cart, checkoutRequestId } } }
         })
       },
       removeShop: (shopId) => {

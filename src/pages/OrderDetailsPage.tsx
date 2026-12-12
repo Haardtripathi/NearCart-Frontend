@@ -335,10 +335,12 @@ export function OrderDetailsPage() {
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-nearkart-600">Current Status</p>
                   <div className="mt-1 flex items-center gap-3">
-                    <StatusPill
+                    {order.status === 'PENDING_CONFIRMATION' && (order.inventorySyncStatus === 'PENDING' || order.inventorySyncStatus === 'FAILED')
+                      ? <span className="text-sm text-ink-600">Waiting to reach shop</span>
+                      : <StatusPill
                       label={ORDER_STATUS_LABELS[order.status]}
                       tone={ORDER_STATUS_TONES[order.status]}
-                    />
+                    />}
                     <button
                       className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-nearkart-200 hover:text-nearkart-700 disabled:cursor-not-allowed disabled:opacity-60"
                       disabled={isRefreshing}

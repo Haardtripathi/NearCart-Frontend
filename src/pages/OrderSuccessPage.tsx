@@ -49,7 +49,8 @@ function OrderSuccessConfetti() {
 export function OrderSuccessPage() {
   const { orderId } = useParams()
   const location = useLocation()
-  const initialOrder = (location.state as { order?: Order } | null)?.order ?? null
+  const checkout = location.state as { order?: Order; orders?: Order[] } | null
+  const initialOrder = checkout?.order ?? null
   const [order, setOrder] = useState<Order | null>(initialOrder)
   const [isLoading, setIsLoading] = useState(!initialOrder)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -95,6 +96,11 @@ export function OrderSuccessPage() {
     return <Navigate replace to="/orders" />
   }
 
+  const waiting = (checkout?.orders ?? (order ? [order] : [])).some(
+    (entry) => entry.inventorySyncStatus === 'PENDING' || entry.inventorySyncStatus === 'FAILED',
+  )
+  const cancelled = order?.status === 'CANCELLED'
+
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center py-12">
       <div className="mx-auto w-full max-w-2xl text-center">
@@ -104,13 +110,15 @@ export function OrderSuccessPage() {
             <OrderSuccessConfetti />
           </div>
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-nearkart-600">
-            Success!
+            Checkout
           </p>
           <h1 className="mt-4 font-display text-4xl font-bold tracking-tight text-ink-900 sm:text-5xl">
-            Order Placed Successfully
+            {cancelled ? 'Order cancelled' : waiting || !order ? 'Checkout saved' : 'Order placed'}
           </h1>
           <p className="mt-4 text-lg text-ink-400">
-            Your order is now being processed by the shop.
+            {cancelled ? 'Check your orders for the latest status.'
+              : waiting ? 'Still waiting to reach the shop. Check your orders for updates before trying again.'
+                : 'Track shop confirmation and delivery from your orders.'}
           </p>
         </div>
 
@@ -131,7 +139,7 @@ export function OrderSuccessPage() {
                   <p className="mt-1 text-2xl font-bold text-ink-900">#{order.orderNumber}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Amount Paid</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">{order.paymentStatus === 'PAID' ? 'Amount paid' : 'Order total'}</p>
                   <p className="mt-1 text-2xl font-bold text-nearkart-600">{formatCurrency(order.totalAmount)}</p>
                 </div>
               </div>

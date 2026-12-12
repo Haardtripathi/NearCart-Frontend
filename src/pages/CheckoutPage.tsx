@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Country, State, City } from 'country-state-city'
 
 import { getCustomerAddresses, getCustomerLoyalty, getCustomerProfile /* , validateCoupon — COUPONS DISABLED 2026-09-26 (owner) */ } from '@/api/customer'
-import { createOrder } from '@/api/orders'
+import { createOrder, getCheckoutRequest } from '@/api/orders'
 import { validateCart } from '@/api/shops'
 import { AddressMapPicker } from '@/components/location/AddressMapPicker'
 import type { PickedLocation } from '@/components/location/AddressMapPicker'
@@ -18,6 +18,7 @@ import type { Address } from '@/types/customer'
 import type { CheckoutFormValues, Order } from '@/types/order'
 import { getApiErrorMessage } from '@/utils/api'
 import { formatCurrency } from '@/utils/formatCurrency'
+import { isOrderNotPlaced, itemsNotInOrder } from '@/utils/checkoutRecovery'
 import { addGuestOrderId } from '@/utils/guestOrders'
 import { formatServiceAreaMessage, getServiceAreaErrorInfo } from '@/utils/serviceArea'
 import {
@@ -912,13 +913,13 @@ export function CheckoutPage() {
    * first-class outcome: a shop that succeeded leaves the basket and is never retried; a shop that
    * failed stays in the basket with its reason, so "Place order" again retries just that shop.
    */
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function handleSubmit(event?: React.FormEvent<HTMLFormElement>, recoverOnly = false) {
+    event?.preventDefault()
 
     const nextErrors = validateCheckoutForm(formValues)
-    setFieldErrors(nextErrors)
+    if (!recoverOnly) setFieldErrors(nextErrors)
 
-    if (Object.keys(nextErrors).length > 0 || carts.length === 0 || isSubmitting) {
+    if ((!recoverOnly && Object.keys(nextErrors).length > 0) || carts.length === 0 || isSubmitting) {
       return
     }
 
@@ -939,12 +940,50 @@ export function CheckoutPage() {
         a.items.reduce((sum, item) => sum + item.price * item.quantity, 0),
     )[0]?.shopId
 
+    // Records an order the server holds for a shop. Anything added to the cart since that order
+    // was sent stays in the cart for the customer to review; it is never ordered automatically.
+    const settlePlacedShop = (shopId: string, shopName: string, order: Order) => {
+      succeeded.push({ shopId, shopName: order.shopName ?? shopName, order })
+      const leftover = itemsNotInOrder(useCartStore.getState().carts[shopId]?.items ?? [], order)
+      if (leftover.length === 0) {
+        clearShops([shopId])
+        return
+      }
+      replaceShopCart({ shopId, shopName, items: leftover })
+      useCartStore.getState().setCheckoutRequestId(shopId, undefined)
+      failed.push({
+        shopId,
+        shopName,
+        message: `${shopName}: order #${order.orderNumber} was already placed, so its items have left your cart. What's still there is not part of that order. Place it only if you want it as well.`,
+      })
+    }
+
     for (const cart of shopsToPlace) {
       const prefix = multiShop ? `${cart.shopName}: ` : ''
       // What this shop's part of the bill showed the moment "Place My Order" was clicked.
       const previouslyDisplayedTotal = shopSummaries[cart.shopId]?.totalAmount ?? null
 
       try {
+        if (cart.checkoutRequestId && user?.role === 'CUSTOMER') {
+          const { item } = await getCheckoutRequest(cart.shopId, cart.checkoutRequestId)
+          if (item && !isOrderNotPlaced(item)) {
+            settlePlacedShop(cart.shopId, cart.shopName, item)
+            continue
+          }
+          if (item) {
+            useCartStore.getState().setCheckoutRequestId(cart.shopId, undefined)
+            if (recoverOnly) {
+              failed.push({
+                shopId: cart.shopId,
+                shopName: cart.shopName,
+                message: `${cart.shopName}: your earlier order #${item.orderNumber} was ${item.status.toLowerCase()}. Your items are still in your cart.`,
+              })
+              continue
+            }
+          }
+        }
+        if (recoverOnly) continue
+
         const validationResponse = await validateCart({
           shopId: cart.shopId,
           items: cart.items.map((item) => ({
@@ -1019,7 +1058,10 @@ export function CheckoutPage() {
           continue
         }
 
+        const checkoutRequestId = useCartStore.getState().carts[cart.shopId]?.checkoutRequestId ?? newCheckoutGroupId()
+        useCartStore.getState().setCheckoutRequestId(cart.shopId, checkoutRequestId)
         const response = await createOrder({
+          checkoutRequestId,
           shopId: validationResponse.item.shop.id,
           addressId: formValues.addressId,
           customerName: formValues.customerName,
@@ -1063,8 +1105,12 @@ export function CheckoutPage() {
           addGuestOrderId(response.item.id)
         }
 
-        succeeded.push({ shopId: cart.shopId, shopName: response.item.shopName ?? cart.shopName, order: response.item })
+        // The server answers a repeated request ID with the original order, so check this too.
+        settlePlacedShop(cart.shopId, cart.shopName, response.item)
       } catch (error) {
+        if (axios.isAxiosError(error) && error.response?.data?.details?.code === 'SHOP_REFUSED_ORDER') {
+          useCartStore.getState().setCheckoutRequestId(cart.shopId, undefined)
+        }
         const shopNotOpenInfo = getShopNotOpenTodayErrorInfo(error)
         const serviceAreaInfo = getServiceAreaErrorInfo(error)
         const message = shopNotOpenInfo
@@ -1081,17 +1127,17 @@ export function CheckoutPage() {
       }
     }
 
-    // Only the shops that actually produced an order leave the basket.
-    if (succeeded.length > 0) {
-      clearShops(succeeded.map((entry) => entry.shopId))
-    }
-
     const allPlaced = [...placedOrders, ...succeeded]
     setPlacedOrders(allPlaced)
     setIsSubmitting(false)
 
     if (failed.length === 0 && allPlaced.length > 0) {
       finalizeCheckout(allPlaced)
+      return
+    }
+
+    if (recoverOnly && allPlaced.length === 0 && failed.length === 0) {
+      setSubmitError('No previous order was found. Review your checkout before placing a new order.')
       return
     }
 
@@ -1893,6 +1939,12 @@ export function CheckoutPage() {
                         ? getTodayStatusLabel(cartSummary.todayStatus)
                         : 'Place My Order'}
                 </button>
+
+                {user?.role === 'CUSTOMER' && carts.some((cart) => cart.checkoutRequestId) ? (
+                  <button type="button" className="flex h-12 items-center justify-center rounded-xl border border-ink-100 bg-white text-sm font-bold text-ink-700" disabled={isSubmitting} onClick={() => void handleSubmit(undefined, true)}>
+                    Check previous checkout
+                  </button>
+                ) : null}
 
                 <Link
                   className="flex h-12 items-center justify-center rounded-xl border border-ink-100 bg-white text-sm font-bold text-ink-700 transition hover:bg-ink-50"
