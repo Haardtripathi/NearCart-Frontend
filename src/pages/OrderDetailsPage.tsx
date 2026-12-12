@@ -6,6 +6,7 @@ import { validateCart } from '@/api/shops'
 import { PageHeader } from '@/components/PageHeader'
 import { StatusPill } from '@/components/StatusPill'
 import { OrderStatusTimeline } from '@/components/order/OrderStatusTimeline'
+import { PhotoPricesCard, PhotoThumbnails } from '@/components/photo/PhotoPricesCard'
 import { OrderReviewForm, SubmittedOrderReview } from '@/components/order/OrderReviewForm'
 import { useCartStore } from '@/store/cartStore'
 import type { Order, OrderReviewSummary } from '@/types/order'
@@ -222,7 +223,7 @@ export function OrderDetailsPage() {
     setReorderErrorMessage(null)
 
     try {
-      const requestItems = order.items.map((item) => ({
+      const requestItems = order.items.filter((item) => !item.photoStatus).map((item) => ({
         productId: item.inventoryProductId ?? item.storeProductId,
         variantId: item.inventoryVariantId,
         quantity: item.quantity,
@@ -240,7 +241,7 @@ export function OrderDetailsPage() {
       replaceShopCart({
         shopId: validation.item.shop.id,
         shopName: validation.item.shop.name,
-        items: appliedItems.map((item) => ({
+        items: [...appliedItems.map((item) => ({
           cartItemId: `${item.productId}:${item.variantId ?? 'default'}`,
           productId: item.productId,
           variantId: item.variantId,
@@ -257,7 +258,7 @@ export function OrderDetailsPage() {
           stockQty: item.availableQty,
           stockStatus: item.stockStatus,
           quantity: item.quantity,
-        })),
+        })), ...(cartsByShop[validation.item.shop.id]?.items.filter((item) => item.photo) ?? [])],
       })
 
       navigate('/cart')
@@ -325,16 +326,16 @@ export function OrderDetailsPage() {
         <div className="h-96 animate-pulse rounded-[3rem] bg-ink-50" />
       ) : order ? (
         <div className="grid gap-12 lg:grid-cols-[1fr_350px]">
-          <div className="space-y-8">
+          <div className="min-w-0 space-y-8">
             {/* Status Header */}
-            <div className="flex items-center justify-between rounded-[2.5rem] border border-ink-100 bg-white p-8 shadow-sm">
-              <div className="flex items-center gap-6">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-nearkart-50 text-3xl">
+            <div className="flex flex-col gap-4 rounded-[2.5rem] border border-ink-100 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-8">
+              <div className="flex min-w-0 items-center gap-4 sm:gap-6">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-nearkart-50 text-2xl sm:h-16 sm:w-16 sm:text-3xl">
                   📦
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-nearkart-600">Current Status</p>
-                  <div className="mt-1 flex items-center gap-3">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 sm:gap-3">
                     {order.status === 'PENDING_CONFIRMATION' && (order.inventorySyncStatus === 'PENDING' || order.inventorySyncStatus === 'FAILED')
                       ? <span className="text-sm text-ink-600">Waiting to reach shop</span>
                       : <StatusPill
@@ -359,7 +360,7 @@ export function OrderDetailsPage() {
                         {isCancelling ? 'Cancelling…' : 'Cancel order'}
                       </button>
                     ) : null}
-                    {order.items.length > 0 ? (
+                    {order.items.some((item) => !item.photoStatus) ? (
                       <button
                         className="rounded-full border border-nearkart-200 bg-white px-3 py-1.5 text-xs font-semibold text-nearkart-700 transition hover:bg-nearkart-50 disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isReordering}
@@ -372,7 +373,7 @@ export function OrderDetailsPage() {
                   </div>
                 </div>
               </div>
-              <div className="text-right">
+              <div className="shrink-0 sm:text-right">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Shop Contact</p>
                 <p className="text-sm font-bold text-ink-900">{order.shopName}</p>
               </div>
@@ -402,6 +403,8 @@ export function OrderDetailsPage() {
                 <p className="mt-1 text-base font-bold text-ink-900">{driverStatus.text}</p>
               </div>
             ) : null}
+
+            <PhotoPricesCard order={order} onAnswered={() => loadOrder({ silent: true })} />
 
             {order.partialFulfilment?.state === 'AWAITING_CUSTOMER' ? (
               <div className="rounded-[2.5rem] border border-amber-200 bg-amber-50/60 p-8 shadow-sm">
@@ -485,12 +488,12 @@ export function OrderDetailsPage() {
             </div>
 
             {/* Items List */}
-            <div className="rounded-[2.5rem] border border-ink-100 bg-white p-8 shadow-sm">
+            <div className="rounded-[2.5rem] border border-ink-100 bg-white p-6 shadow-sm sm:p-8">
               <h3 className="mb-6 font-display text-xl font-bold text-ink-900">Items in this order</h3>
               <div className="divide-y divide-ink-50">
                 {order.items.map((item) => (
-                  <div key={item.id} className="flex items-center gap-6 py-6 first:pt-0 last:pb-0">
-                    <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-2xl bg-ink-50">
+                  <div key={item.id} className="flex items-center gap-4 py-6 sm:gap-6 first:pt-0 last:pb-0">
+                    <div className="h-14 w-14 flex-shrink-0 sm:h-20 sm:w-20 overflow-hidden rounded-2xl bg-ink-50">
                       {item.image ? (
                         <img alt={item.name} className="h-full w-full object-cover" src={item.image} />
                       ) : (
@@ -498,15 +501,25 @@ export function OrderDetailsPage() {
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-bold text-ink-900 truncate">{item.name}</h4>
+                      <h4 className="break-words font-bold text-ink-900">{item.name}</h4>
                       <p className="text-xs text-ink-400">
                         {[item.brand, item.size].filter(Boolean).join(' • ')} • {item.quantity} units
                       </p>
+                      {item.photoStatus && item.photoStatus !== 'ACCEPTED' ? (
+                        <p className="mt-1 text-xs font-bold text-amber-700">
+                          {{ WAITING: 'Awaiting price', PRICED: 'Awaiting your OK', UNAVAILABLE: 'Not available', DECLINED: 'Removed' }[item.photoStatus]}
+                        </p>
+                      ) : null}
+                      {item.photoUrls?.length > 1 ? (
+                        <div className="mt-2"><PhotoThumbnails label={item.name} urls={item.photoUrls.slice(1)} /></div>
+                      ) : null}
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-bold text-ink-900">{formatCurrency(item.lineTotal)}</p>
-                      <p className="text-[10px] text-ink-400">{formatCurrency(item.price)} each</p>
-                    </div>
+                    {item.photoStatus && item.photoStatus !== 'ACCEPTED' ? null : (
+                      <div className="shrink-0 text-right">
+                        <p className="text-sm font-bold text-ink-900">{formatCurrency(item.lineTotal)}</p>
+                        <p className="text-[10px] text-ink-400">{formatCurrency(item.price)} each</p>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

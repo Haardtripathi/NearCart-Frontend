@@ -27,6 +27,7 @@ import {
   getTodayStatusLabel,
   getTodayStatusMessage,
 } from '@/utils/shopAvailability'
+import { isPhotoItem, toPhotoItemPayload } from '@/utils/photoItems'
 import { formatWeatherSurchargeLabel } from '@/utils/weatherSurcharge'
 
 const initialFormValues: CheckoutFormValues = {
@@ -607,7 +608,7 @@ export function CheckoutPage() {
           try {
             const response = await validateCart({
               shopId: cart.shopId,
-              items: cart.items.map((item) => ({
+              items: cart.items.filter((item) => !isPhotoItem(item)).map((item) => ({
                 productId: item.productId,
                 variantId: item.variantId,
                 quantity: item.quantity,
@@ -645,9 +646,12 @@ export function CheckoutPage() {
           replaceShopCart({
             shopId: response.item.shop.id,
             shopName: response.item.shop.name,
-            items: response.item.appliedItems.map((item) =>
-              buildCartItemFromValidatedItem(response.item.shop.id, response.item.shop.name, item),
-            ),
+            items: [
+              ...response.item.appliedItems.map((item) =>
+                buildCartItemFromValidatedItem(response.item.shop.id, response.item.shop.name, item),
+              ),
+              ...cart.items.filter(isPhotoItem),
+            ],
           })
           nextSummaries[cart.shopId] = toCheckoutCartSummary(response.item)
 
@@ -986,7 +990,7 @@ export function CheckoutPage() {
 
         const validationResponse = await validateCart({
           shopId: cart.shopId,
-          items: cart.items.map((item) => ({
+          items: cart.items.filter((item) => !isPhotoItem(item)).map((item) => ({
             productId: item.productId,
             variantId: item.variantId,
             quantity: item.quantity,
@@ -1004,16 +1008,19 @@ export function CheckoutPage() {
         replaceShopCart({
           shopId: validationResponse.item.shop.id,
           shopName: validationResponse.item.shop.name,
-          items: validationResponse.item.appliedItems.map((item) =>
-            buildCartItemFromValidatedItem(validationResponse.item.shop.id, validationResponse.item.shop.name, item),
-          ),
+          items: [
+            ...validationResponse.item.appliedItems.map((item) =>
+              buildCartItemFromValidatedItem(validationResponse.item.shop.id, validationResponse.item.shop.name, item),
+            ),
+            ...cart.items.filter(isPhotoItem),
+          ],
         })
         setShopSummaries((previous) => ({
           ...previous,
           [cart.shopId]: toCheckoutCartSummary(validationResponse.item),
         }))
 
-        if (validationResponse.item.appliedItems.length === 0) {
+        if (validationResponse.item.appliedItems.length === 0 && !cart.items.some(isPhotoItem)) {
           failed.push({ shopId: cart.shopId, shopName: cart.shopName, message: `Nothing from ${cart.shopName} is available any more.` })
           continue
         }
@@ -1088,6 +1095,7 @@ export function CheckoutPage() {
           basketShopIds,
           deliverySpeed,
           checkoutGroupId,
+          photoItems: toPhotoItemPayload(cart.items),
           items: validationResponse.item.appliedItems.map((item) => ({
             productId: item.productId,
             variantId: item.variantId,
@@ -1694,6 +1702,22 @@ export function CheckoutPage() {
                     <span className="text-ink-400">Subtotal</span>
                     <span className="font-bold text-ink-900">{formatCurrency(subtotal)}</span>
                   </div>
+                  {items.some(isPhotoItem) ? (
+                    <div className="space-y-3 rounded-2xl bg-amber-50 p-3" data-testid="checkout-photo-note">
+                      {items.filter(isPhotoItem).map((item) => (
+                        <div key={item.productId} className="flex items-center gap-3">
+                          <img alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" src={item.photo?.urls[0]} />
+                          <span className="min-w-0 flex-1 truncate text-sm font-bold text-ink-900">
+                            {item.quantity} × {item.name}
+                          </span>
+                          <span className="shrink-0 text-xs font-bold text-amber-800">Shop sets price</span>
+                        </div>
+                      ))}
+                      <p className="text-xs font-semibold text-amber-800">
+                        Not in this total. Nothing is added until you accept the shop’s price.
+                      </p>
+                    </div>
+                  ) : null}
                   <div className="flex justify-between text-sm">
                     <span className="text-ink-400">
                       {cartSummary?.deliverySpeed === 'SAVER' ? 'Delivery Fee · Saver' : 'Delivery Fee'}

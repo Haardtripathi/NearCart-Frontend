@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { getDeliveryQuote } from '@/api/shops'
 import { PageHeader } from '@/components/PageHeader'
 import { CartItemCard } from '@/components/cart/CartItemCard'
+import { AddPhotoItem } from '@/components/photo/AddPhotoItem'
 import { StaggerGrid, StaggerItem } from '@/components/shared/StaggerGrid'
 import { useAddressStore } from '@/store/addressStore'
 import { getShopCartSubtotal, useCartStore, useShopCarts } from '@/store/cartStore'
@@ -27,6 +28,7 @@ export function CartPage() {
   const cartCount = getCartCount()
   const subtotal = getCartSubtotal()
   const hasItems = carts.length > 0
+  const photoCount = carts.flatMap((cart) => cart.items).filter((item) => item.photo).length
   const latitude = selectedAddress?.latitude ?? null
   const longitude = selectedAddress?.longitude ?? null
 
@@ -157,6 +159,7 @@ export function CartPage() {
                     </StaggerItem>
                   ))}
                 </StaggerGrid>
+                <AddPhotoItem shopId={cart.shopId} shopName={cart.shopName} variant="link" />
               </section>
             ))}
           </div>
@@ -185,6 +188,12 @@ export function CartPage() {
                       <span className="text-ink-400">Subtotal</span>
                       <span className="font-bold text-ink-900">{formatCurrency(subtotal)}</span>
                     </div>
+                    {photoCount > 0 ? (
+                      <div className="flex justify-between text-sm" data-testid="cart-photo-line">
+                        <span className="text-ink-400">Photo items ({photoCount})</span>
+                        <span className="font-bold text-amber-700">Shop sets price</span>
+                      </div>
+                    ) : null}
                     {deliveryLines.map((line) => (
                       <div key={line.key} className="text-sm" data-testid="cart-delivery-line">
                         <div className="flex justify-between">

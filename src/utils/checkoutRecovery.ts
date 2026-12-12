@@ -14,6 +14,12 @@ export function itemsNotInOrder(cartItems: CartItem[], order: Order): CartItem[]
   const lines = order.items.map((line) => ({ ...line }))
 
   return cartItems.flatMap((item) => {
+    // A photo item is in the order when an order line carries its first photo.
+    if (item.photo) {
+      const covered = lines.some((line) => line.photoUrls?.[0] === item.photo!.urls[0])
+      return covered ? [] : [item]
+    }
+
     let quantity = item.quantity
 
     for (const line of lines) {

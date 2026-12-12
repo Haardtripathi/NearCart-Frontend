@@ -1,5 +1,6 @@
 import { QuantityControl } from '@/components/cart/QuantityControl'
 import { ProductImage } from '@/components/shop/ProductImage'
+import { PhotoThumbnails } from '@/components/photo/PhotoPricesCard'
 import type { CartItem } from '@/types/cart'
 import { formatCurrency } from '@/utils/formatCurrency'
 
@@ -19,6 +20,28 @@ export function CartItemCard({
   onRemove,
 }: CartItemCardProps) {
   const showMrp = (item.mrp ?? 0) > item.price
+
+  if (item.photo) {
+    return (
+      <article className="space-y-3 rounded-[1.5rem] border border-nearkart-200 bg-nearkart-50/40 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start gap-4">
+          <PhotoThumbnails label={item.name} urls={item.photo.urls} />
+          <div className="min-w-[160px] flex-1">
+            <h2 className="font-display text-lg font-bold text-ink-900">{item.name}</h2>
+            <p className="mt-1 inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+              Price set by the shop — you approve it
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <QuantityControl max={item.stockQty} onChange={onQuantityChange} onDecrease={onDecrease} onIncrease={onIncrease} quantity={item.quantity} />
+          <button className="rounded-full border border-accent-200 px-4 py-2 text-sm font-semibold text-accent-600 transition hover:bg-accent-50" onClick={onRemove} type="button">
+            Remove
+          </button>
+        </div>
+      </article>
+    )
+  }
 
   return (
     <article className="flex flex-col gap-4 rounded-[1.5rem] border border-ink-100 bg-white p-4 shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-card-hover)] sm:flex-row sm:items-center sm:p-5">

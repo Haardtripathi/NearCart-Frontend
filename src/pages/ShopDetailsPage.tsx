@@ -1,3 +1,4 @@
+import { AddPhotoItem } from '@/components/photo/AddPhotoItem'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
@@ -11,7 +12,6 @@ import { ShopReviewsSection } from '@/components/shop/ShopReviewsSection'
 import { LoadMoreButton } from '@/components/shared/LoadMoreButton'
 import { StaggerGrid, StaggerItem } from '@/components/shared/StaggerGrid'
 import { useDeliveryCoordinates } from '@/hooks/useDeliveryCoordinates'
-import { useAuthStore } from '@/store/authStore'
 import { getShopCartSubtotal, useCartStore, useShopCart, useShopCarts } from '@/store/cartStore'
 import type { PublicCatalogProduct, PublicCatalogVariant, PublicShopDetail } from '@/types/api'
 import type { CartItem } from '@/types/cart'
@@ -82,7 +82,6 @@ const EMPTY_CART_ITEMS: CartItem[] = []
 
 export function ShopDetailsPage() {
   const { shopId = '' } = useParams()
-  const role = useAuthStore((state) => state.user?.role)
   // `?search=` prefills the in-shop search and `?inStock=1` the in-stock toggle — cross-shop
   // search links here with both ("+N more at <shop>") when a shop matched more products than the
   // search page could show, and its counts are in-stock matches.
@@ -360,14 +359,7 @@ export function ShopDetailsPage() {
         <div className="space-y-10">
           {shop ? (
             <div className="space-y-6">
-              {(!role || role === 'CUSTOMER') ? (
-                <Link
-                  to={`/shops/${shop.slug}/product-request${filters.search.trim() ? `?item=${encodeURIComponent(filters.search.trim())}` : ''}`}
-                  className="inline-flex min-h-11 items-center rounded-xl border border-nearkart-200 bg-nearkart-50 px-4 py-2 text-sm font-bold text-nearkart-700"
-                >
-                  Can’t find an item? Ask this shop
-                </Link>
-              ) : null}
+              <AddPhotoItem shopId={shop.id} shopName={shop.name} />
               {/* Filter Bar */}
               <div className="flex flex-wrap items-center gap-3 rounded-[2rem] border border-ink-100 bg-white p-2 shadow-sm">
                 <input

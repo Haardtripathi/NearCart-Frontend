@@ -42,6 +42,7 @@ export interface CheckoutFormValues {
 
 export interface CreateOrderPayload extends CheckoutFormValues {
   shopId: string
+  photoItems?: Array<{ note?: string; quantity: number; photos: string[] }>
   items: Array<
     Pick<
       CartItem,
@@ -89,6 +90,9 @@ export interface OrderItem {
   mrp: number | null
   quantity: number
   lineTotal: number
+  /** Items added by photo: the pictures and where the price/approval stands. */
+  photoUrls: string[]
+  photoStatus: 'WAITING' | 'PRICED' | 'UNAVAILABLE' | 'ACCEPTED' | 'DECLINED' | null
 }
 
 export interface OrderReviewSummary {

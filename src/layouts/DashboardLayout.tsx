@@ -19,7 +19,6 @@ const navigationByRole = {
     { label: 'Profile', to: '/dashboard/customer/profile' },
     { label: 'Addresses', to: '/dashboard/customer/addresses' },
     { label: 'Orders', to: '/dashboard/customer/orders' },
-    { label: 'Product requests', to: '/product-requests' },
   ],
   SHOP_OWNER: [
     { label: 'Overview', to: '/dashboard/shop-owner' },

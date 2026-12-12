@@ -12,7 +12,6 @@ import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { OrderDetailsPage } from '@/pages/OrderDetailsPage'
 import { OrderSuccessPage } from '@/pages/OrderSuccessPage'
-import { ProductRequestsPage } from '@/pages/ProductRequestsPage'
 import { OrdersPage } from '@/pages/OrdersPage'
 import { SearchPage } from '@/pages/SearchPage'
 import { ShopDetailsPage } from '@/pages/ShopDetailsPage'
@@ -55,9 +54,6 @@ export function AppRouter() {
               <Route path="checkout" element={<CheckoutPage />} />
               <Route path="order-success/:orderId" element={<OrderSuccessPage />} />
               <Route path="orders" element={<OrdersPage />} />
-              <Route path="shops/:shopId/product-request" element={<ProductRequestsPage />} />
-              <Route path="product-requests" element={<ProductRequestsPage />} />
-              <Route path="product-requests/:id" element={<ProductRequestsPage />} />
               <Route path="orders/:orderId" element={<OrderDetailsPage />} />
             </Route>
           </Route>

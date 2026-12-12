@@ -41,6 +41,25 @@ export async function respondToPartialFulfilment(orderId: string, accepted: bool
   return data
 }
 
+/** Uploads one photo for a photo item and returns its URL. */
+export async function uploadOrderPhoto(photo: Blob) {
+  const form = new FormData()
+  form.append('file', photo, 'item.jpg')
+  const { data } = await httpClient.post<{ item: { url: string } }>('/customer/order-photos', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60_000,
+  })
+  return data.item.url
+}
+
+/** Which priced photo items the customer wants; the others are removed from the order. */
+export async function respondToPhotoItems(orderId: string, acceptedItemIds: string[]) {
+  const { data } = await httpClient.post<OrderResponse>(`/orders/${orderId}/photo-items/respond`, {
+    acceptedItemIds,
+  })
+  return data
+}
+
 export async function submitOrderReview(
   orderId: string,
   payload: CreateOrderReviewPayload,

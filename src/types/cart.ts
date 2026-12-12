@@ -17,6 +17,8 @@ export interface CartItem {
   stockQty: number
   stockStatus: StockStatus
   quantity: number
+  /** Set for items added by photo: no price until the shop sets one (see utils/photoItems.ts). */
+  photo?: { urls: string[]; note: string }
 }
 
 /** One shop's section of the multi-shop basket (see store/cartStore.ts). */
