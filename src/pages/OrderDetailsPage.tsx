@@ -132,7 +132,9 @@ export function OrderDetailsPage() {
     }
 
     const confirmed = window.confirm(
-      `Cancel order #${order.orderNumber}? This can't be undone.`,
+      order.cancelReason === 'NO_DRIVER'
+        ? `Cancel order #${order.orderNumber}? No driver has taken it yet, so cancelling is free. This can't be undone.`
+        : `Cancel order #${order.orderNumber}? This can't be undone.`,
     )
 
     if (!confirmed) {
@@ -378,6 +380,12 @@ export function OrderDetailsPage() {
                 <p className="text-sm font-bold text-ink-900">{order.shopName}</p>
               </div>
             </div>
+
+            {order.isCancellable && order.cancelReason === 'NO_DRIVER' ? (
+              <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                Sorry, we haven't found a driver for your order yet. You can keep waiting, or cancel it for free.
+              </p>
+            ) : null}
 
             {order.status === 'REJECTED' && order.rejectionReason ? (
               <div className="rounded-[2.5rem] border border-rose-200 bg-rose-50/60 p-8 shadow-sm">
