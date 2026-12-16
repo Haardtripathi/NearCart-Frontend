@@ -39,6 +39,8 @@ interface CartStore extends BasketState {
   /** Clears only the listed shops — the partial-success path after a multi-shop checkout. */
   clearShops: (shopIds: string[]) => void
   clearCart: () => void
+  /** On logout: photo items belong to the account that uploaded them; ordinary products stay. */
+  removePhotoItems: () => void
   /** Whole-basket totals (every shop). */
   getCartCount: () => number
   getCartSubtotal: () => number
@@ -227,6 +229,14 @@ export const useCartStore = create<CartStore>()(
         })
       },
       clearCart: () => set({ carts: {} }),
+      removePhotoItems: () =>
+        set((state) => ({
+          carts: Object.fromEntries(
+            Object.entries(state.carts)
+              .map(([shopId, cart]) => [shopId, { ...cart, items: cart.items.filter((item) => !item.photo) }] as const)
+              .filter(([, cart]) => cart.items.length > 0),
+          ),
+        })),
       getCartCount: () => selectBasketCount(get()),
       getCartSubtotal: () => selectBasketSubtotal(get()),
     }),

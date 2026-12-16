@@ -1,3 +1,4 @@
+import { useCartStore } from '@/store/cartStore'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
@@ -179,6 +180,7 @@ export const useAuthStore = create<AuthStore>()(
         try {
           await logout()
         } finally {
+          useCartStore.getState().removePhotoItems()
           get().clearSession()
         }
       },

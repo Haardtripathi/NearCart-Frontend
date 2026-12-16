@@ -241,6 +241,8 @@ export interface OrderPreview {
   deliveredAt: string | null
   /** Present on the newest pending orders when the shop is waiting on the customer's answer. */
   partialFulfilment?: OrderPartialFulfilment | null
+  /** The shop priced this order's photo items and is waiting for the customer. */
+  photoApprovalNeeded?: boolean
 }
 
 export interface OrderResponse {
