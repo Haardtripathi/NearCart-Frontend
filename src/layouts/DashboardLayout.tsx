@@ -38,7 +38,7 @@ const navigationByRole = {
 
 const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
   [
-    'flex shrink-0 items-center whitespace-nowrap rounded-2xl px-4 py-3 text-sm font-medium transition',
+    'flex shrink-0 items-center whitespace-nowrap rounded-2xl px-3 py-2.5 text-[13px] font-medium transition lg:px-4 lg:py-3 lg:text-sm',
     isActive
       ? 'bg-ink-900 text-white shadow-[0_18px_35px_-24px_rgba(17,33,23,0.85)]'
       : 'text-slate-600 hover:bg-white hover:text-nearkart-700',
@@ -103,7 +103,7 @@ export function DashboardLayout() {
             </div>
           </div>
 
-          <nav className="mt-4 flex gap-1 overflow-x-auto lg:mt-8 lg:block lg:space-y-2">
+          <nav className="mt-4 flex overflow-x-auto lg:mt-8 lg:block lg:space-y-2">
             {navigationItems.map((item) => (
               <NavLink key={item.to} className={navLinkClassName} end to={item.to}>
                 {item.label}
@@ -113,7 +113,7 @@ export function DashboardLayout() {
 
           <div className="mt-4 flex gap-3 lg:mt-8 lg:block lg:space-y-3">
             <Link
-              className="inline-flex w-full items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-nearkart-200 hover:text-nearkart-700"
+              className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-full border border-slate-300 bg-white px-3 py-3 text-sm font-semibold text-slate-700 transition hover:border-nearkart-200 hover:text-nearkart-700"
               to="/shops"
             >
               Back to storefront

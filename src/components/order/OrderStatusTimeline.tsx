@@ -62,10 +62,12 @@ export function OrderStatusTimeline({ order }: OrderStatusTimelineProps) {
   const prefersReducedMotion = useReducedMotion()
   const isTerminalNegative = TERMINAL_NEGATIVE_STATUSES.has(order.status)
   const currentIndex = HAPPY_PATH.findIndex((step) => step.status === order.status)
-  // If the order was rejected/cancelled we don't know exactly which step it stopped at from the
-  // status alone — treat "placed" as the only guaranteed-complete step and show the rest as
-  // stopped, rather than guessing a false progress point.
-  const lastCompletedIndex = isTerminalNegative ? 0 : currentIndex
+  // A rejected/cancelled order shows only the steps it is known to have reached (they carry a
+  // time). Listing the rest read as "Delivered — Enjoy!" on an order that never came.
+  const steps = isTerminalNegative
+    ? HAPPY_PATH.filter((step) => step.status !== 'DELIVERED' && getStepTimestamp(order, step.status))
+    : HAPPY_PATH
+  const lastCompletedIndex = isTerminalNegative ? steps.length - 1 : currentIndex
 
   return (
     <div className="space-y-5">
@@ -86,12 +88,11 @@ export function OrderStatusTimeline({ order }: OrderStatusTimelineProps) {
       ) : null}
 
       <ol className="space-y-0">
-        {HAPPY_PATH.map((step, index) => {
-          const isDone = index <= lastCompletedIndex && !isTerminalNegative
+        {steps.map((step, index) => {
+          const isDone = index <= lastCompletedIndex
           const isCurrent = index === currentIndex && !isTerminalNegative
-          const isStoppedBefore = isTerminalNegative && index > lastCompletedIndex
           const timestamp = getStepTimestamp(order, step.status)
-          const isLastStep = index === HAPPY_PATH.length - 1
+          const isLastStep = index === steps.length - 1
 
           return (
             <li className="flex gap-4" key={step.status}>
@@ -103,9 +104,7 @@ export function OrderStatusTimeline({ order }: OrderStatusTimelineProps) {
                       ? 'bg-nearkart-600 text-white shadow-sm shadow-nearkart-600/30'
                       : isCurrent
                         ? 'bg-nearkart-100 text-nearkart-700 ring-2 ring-nearkart-400'
-                        : isStoppedBefore
-                          ? 'bg-accent-100 text-accent-400'
-                          : 'bg-ink-100 text-ink-400',
+                        : 'bg-ink-100 text-ink-400',
                   ].join(' ')}
                 >
                   {/* Live-tracking pulse on the active step only — a subtle expanding ring rather
@@ -147,14 +146,14 @@ export function OrderStatusTimeline({ order }: OrderStatusTimelineProps) {
                     'text-sm font-semibold',
                     isDone || isCurrent
                       ? 'text-ink-900'
-                      : isStoppedBefore
-                        ? 'text-accent-400'
-                        : 'text-ink-400',
+                      : 'text-ink-400',
                   ].join(' ')}
                 >
                   {step.label}
                 </p>
-                <p className="mt-0.5 text-sm text-ink-500">{step.description}</p>
+                {isTerminalNegative ? null : (
+                  <p className="mt-0.5 text-sm text-ink-500">{step.description}</p>
+                )}
                 {timestamp ? (
                   <p className="mt-1 text-xs font-medium text-ink-400">
                     {formatDateTime(timestamp)}

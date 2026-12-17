@@ -93,7 +93,7 @@ export function CustomerOrdersPage() {
                   <th className="hidden pb-3 font-medium md:table-cell">Shop</th>
                   <th className="pb-3 font-medium">Status</th>
                   <th className="hidden pb-3 font-medium md:table-cell">Placed</th>
-                  <th className="pb-3 font-medium">Total</th>
+                  <th className="hidden pb-3 font-medium md:table-cell">Total</th>
                   <th className="hidden pb-3 font-medium md:table-cell">Action</th>
                 </tr>
               </thead>
@@ -118,9 +118,12 @@ export function CustomerOrdersPage() {
                         label={ORDER_STATUS_LABELS[order.status]}
                         tone={ORDER_STATUS_TONES[order.status]}
                       />
+                      <span className="mt-2 block font-semibold text-ink-900 md:hidden">
+                        {formatCurrency(order.totalAmount)}
+                      </span>
                     </td>
                     <td className="hidden py-4 md:table-cell">{formatDateTime(order.placedAt)}</td>
-                    <td className="py-4 font-semibold text-nearkart-700">
+                    <td className="hidden py-4 font-semibold text-nearkart-700 md:table-cell">
                       {formatCurrency(order.totalAmount)}
                     </td>
                     <td className="hidden py-4 md:table-cell">

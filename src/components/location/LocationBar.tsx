@@ -48,7 +48,7 @@ export function LocationBar({ compact = false }: { compact?: boolean }) {
         aria-haspopup="dialog"
         className={[
           'group flex items-center gap-2 rounded-2xl border border-transparent px-3 py-2 text-left transition-all hover:border-nearkart-200 hover:bg-nearkart-50',
-          compact ? 'max-w-[220px]' : 'max-w-[280px]',
+          compact ? 'max-w-full' : 'max-w-[280px]',
         ].join(' ')}
         onClick={() => setIsPickerOpen(true)}
         type="button"
