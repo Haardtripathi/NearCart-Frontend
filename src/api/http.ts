@@ -13,6 +13,15 @@ export const httpClient = axios.create({
   },
 })
 
+/**
+ * Did the server actually say no to this session? A timeout, lost signal or 5xx says nothing about
+ * it, so those must never log anyone out.
+ */
+export function isSessionRejected(error: unknown) {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined
+  return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429
+}
+
 export function setHttpAccessToken(accessToken: string | null) {
   if (accessToken) {
     httpClient.defaults.headers.common.Authorization = `Bearer ${accessToken}`
@@ -28,7 +37,8 @@ export function setHttpAccessToken(accessToken: string | null) {
 // expired mid-session had no way to recover: the user would see a raw error on every subsequent
 // action until they hard-refreshed the page (which re-runs `AuthBootstrap` -> `restoreSession`).
 interface UnauthorizedHandlers {
-  /** Returns the refreshed access token, or `null` if the refresh itself failed. */
+  /** Returns the refreshed access token, or `null` if the server refused the session. Throws when
+   *  the refresh got no real answer (offline, server error): the session may still be fine. */
   refresh: () => Promise<string | null>
   onRefreshFailed: () => void
   /** Only attempt the refresh-and-retry dance once the app's one-time initial session restore

@@ -10,7 +10,7 @@ import {
   registerCustomer,
   registerShopOwner,
 } from '@/api/auth'
-import { registerUnauthorizedHandlers, setHttpAccessToken } from '@/api/http'
+import { isSessionRejected, registerUnauthorizedHandlers, setHttpAccessToken } from '@/api/http'
 import type {
   AuthResponse,
   AuthUser,
@@ -157,7 +157,11 @@ export const useAuthStore = create<AuthStore>()(
               })
 
               return user
-            } catch {
+            } catch (error) {
+              if (!isSessionRejected(error)) {
+                // Offline or a server hiccup: stay signed in with what we have.
+                return get().user
+              }
               setHttpAccessToken(null)
             }
           }
@@ -166,7 +170,12 @@ export const useAuthStore = create<AuthStore>()(
           applySessionState(set, session)
 
           return session.user
-        } catch {
+        } catch (error) {
+          if (get().accessToken && !isSessionRejected(error)) {
+            // The expired token stays: the next request gets a 401 and tries the refresh again.
+            setHttpAccessToken(get().accessToken)
+            return get().user
+          }
           get().clearSession()
           return null
         } finally {
@@ -221,7 +230,10 @@ registerUnauthorizedHandlers({
       applySessionState(useAuthStore.setState, session)
 
       return session.accessToken
-    } catch {
+    } catch (error) {
+      if (!isSessionRejected(error)) {
+        throw error
+      }
       return null
     }
   },
