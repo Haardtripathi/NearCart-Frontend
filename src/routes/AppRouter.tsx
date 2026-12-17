@@ -1,4 +1,5 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 
 import { AuthBootstrap } from '@/routes/AuthBootstrap'
 import { GuestRoute } from '@/routes/GuestRoute'
@@ -36,10 +37,27 @@ import { ShopOwnerProfilePage } from '@/pages/dashboard/shop-owner/ShopOwnerProf
 import { ShopOwnerShopFormPage } from '@/pages/dashboard/shop-owner/ShopOwnerShopFormPage'
 import { ShopOwnerShopsPage } from '@/pages/dashboard/shop-owner/ShopOwnerShopsPage'
 
+/**
+ * A new page starts at its top. Without this the old scroll position stayed, so placing an order
+ * from the bottom of checkout landed below the "Order placed" message. Back/forward is left to the
+ * browser, which returns to where the customer was.
+ */
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  const navigationType = useNavigationType()
+
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [pathname, navigationType])
+
+  return null
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
       <AuthBootstrap />
+      <ScrollToTop />
       <Routes>
         <Route element={<MainLayout />}>
           <Route index element={<HomePage />} />
