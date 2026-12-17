@@ -134,7 +134,9 @@ export function OrderDetailsPage() {
     const confirmed = window.confirm(
       order.cancelReason === 'NO_DRIVER'
         ? `Cancel order #${order.orderNumber}? No driver has taken it yet, so cancelling is free. This can't be undone.`
-        : `Cancel order #${order.orderNumber}? This can't be undone.`,
+        : order.cancelReason === 'NOT_PACKED'
+          ? `Cancel order #${order.orderNumber}? The shop has not packed it yet, so cancelling is free. This can't be undone.`
+          : `Cancel order #${order.orderNumber}? This can't be undone.`,
     )
 
     if (!confirmed) {
@@ -381,9 +383,12 @@ export function OrderDetailsPage() {
               </div>
             </div>
 
-            {order.isCancellable && order.cancelReason === 'NO_DRIVER' ? (
+            {order.isCancellable && order.cancelReason ? (
               <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                Sorry, we haven't found a driver for your order yet. You can keep waiting, or cancel it for free.
+                {order.cancelReason === 'NO_DRIVER'
+                  ? "Sorry, we haven't found a driver for your order yet."
+                  : 'Sorry, the shop is taking longer than usual to pack your order.'}{' '}
+                You can keep waiting, or cancel it for free.
               </p>
             ) : null}
 

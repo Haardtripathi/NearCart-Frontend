@@ -202,8 +202,8 @@ export interface Order {
   /** Populated once a driver is assigned (typically at/after READY_FOR_PICKUP) — mirrors
    *  `mapOrder()` in the backend's `utils/serializers.ts`. All null together until assignment. */
   driverName: string | null
-  /** Order detail only: cancellable because the order has been packed for a while with no driver. */
-  cancelReason?: 'NO_DRIVER'
+  /** Order detail only: cancellable because it has waited too long for a driver or to be packed. */
+  cancelReason?: 'NO_DRIVER' | 'NOT_PACKED'
   driverPhone: string | null
   driverVehicleType: string | null
   driverAssignedAt: string | null
