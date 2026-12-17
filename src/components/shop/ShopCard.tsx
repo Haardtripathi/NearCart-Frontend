@@ -6,15 +6,15 @@ import { ShopImage } from '@/components/shop/ShopImage'
 import type { PublicShopSummary } from '@/types/api'
 import { getCategoryIcon } from '@/utils/categoryIcons'
 import { formatLiveEta, getLiveEtaTone } from '@/utils/deliveryEta'
-import { getTodayStatusLabel, getTodayStatusMessage, getTodayStatusTone } from '@/utils/shopAvailability'
+import { getShopOpenLabel, getShopOpenMessage, getTodayStatusTone, isShopTakingOrders } from '@/utils/shopAvailability'
 
 interface ShopCardProps {
   shop: PublicShopSummary
 }
 
 export function ShopCard({ shop }: ShopCardProps) {
-  const isOpenToday = shop.todayStatus === 'OPEN'
-  const todayStatusMessage = getTodayStatusMessage(shop)
+  const isOpenToday = isShopTakingOrders(shop)
+  const todayStatusMessage = getShopOpenMessage(shop)
   const prefersReducedMotion = useReducedMotion()
 
   return (
@@ -39,8 +39,8 @@ export function ShopCard({ shop }: ShopCardProps) {
             />
           ) : (
             <StatusPill
-              label={getTodayStatusLabel(shop.todayStatus)}
-              tone={getTodayStatusTone(shop.todayStatus)}
+              label={getShopOpenLabel(shop)}
+              tone={shop.isOpenNow === false && shop.todayStatus === 'OPEN' ? 'warning' : getTodayStatusTone(shop.todayStatus)}
             />
           )}
         </div>

@@ -19,7 +19,7 @@ import { formatLiveEta, getLiveEtaTone } from '@/utils/deliveryEta'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { packSizeLabel } from '@/utils/packSize'
 import { appendUniqueBy } from '@/utils/pagedList'
-import { getTodayStatusLabel, getTodayStatusMessage } from '@/utils/shopAvailability'
+import { getShopOpenLabel, getShopOpenMessage, isShopTakingOrders } from '@/utils/shopAvailability'
 
 type CatalogSort =
   | 'featured'
@@ -262,7 +262,7 @@ export function ShopDetailsPage() {
   }
 
   function handleAddToCart(product: PublicCatalogProduct) {
-    if (!shop || shop.todayStatus !== 'OPEN') {
+    if (!shop || !isShopTakingOrders(shop)) {
       return
     }
 
@@ -270,7 +270,7 @@ export function ShopDetailsPage() {
   }
 
   function handleAddVariant(product: PublicCatalogProduct, variant: PublicCatalogVariant) {
-    if (!shop || shop.todayStatus !== 'OPEN') {
+    if (!shop || !isShopTakingOrders(shop)) {
       return
     }
 
@@ -279,8 +279,8 @@ export function ShopDetailsPage() {
 
   const cartCount = items.reduce((total, item) => total + item.quantity, 0)
   const cartSubtotal = getShopCartSubtotal(shopCart)
-  const isShopOpenToday = shop ? shop.todayStatus === 'OPEN' : true
-  const todayStatusMessage = shop ? getTodayStatusMessage(shop) : null
+  const isShopOpenToday = shop ? isShopTakingOrders(shop) : true
+  const todayStatusMessage = shop ? getShopOpenMessage(shop) : null
 
   return (
     <div className="space-y-12">
@@ -345,7 +345,7 @@ export function ShopDetailsPage() {
               A short label (`getTodayStatusLabel` — "Opens soon"/"Closed today", the same copy
               already used on the shop card/checkout badges for this exact state) reads as a real
               headline instead of restating the sentence below it. */}
-          <p className="font-semibold">{shop ? getTodayStatusLabel(shop.todayStatus) : ''}</p>
+          <p className="font-semibold">{shop ? getShopOpenLabel(shop) : ''}</p>
           <p className="mt-1">{todayStatusMessage}</p>
         </section>
       ) : null}
@@ -457,7 +457,7 @@ export function ShopDetailsPage() {
                         updateQty(`${product.id}:${variant.id}`, quantity)
                       }
                       orderingDisabled={!isShopOpenToday}
-                      orderingDisabledLabel={shop ? getTodayStatusLabel(shop.todayStatus) : undefined}
+                      orderingDisabledLabel={shop ? getShopOpenLabel(shop) : undefined}
                       product={product}
                       quantityInCart={defaultCartItem?.quantity ?? 0}
                       variantQuantities={variantQuantities}
@@ -555,7 +555,7 @@ export function ShopDetailsPage() {
                       disabled
                       type="button"
                     >
-                      {shop ? getTodayStatusLabel(shop.todayStatus) : 'Unavailable'}
+                      {shop ? getShopOpenLabel(shop) : 'Unavailable'}
                     </button>
                   )}
                   <Link

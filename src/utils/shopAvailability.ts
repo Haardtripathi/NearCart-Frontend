@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-import type { ShopTodayStatus } from '@/types/api'
+import type { PublicShopSummary, ShopTodayStatus } from '@/types/api'
 
 /**
  * Shared badge/messaging helpers for `todayStatus` (`PublicShopSummary`,
@@ -55,14 +55,40 @@ export function getTodayStatusMessage(shop: {
     : 'Closed today.'
 }
 
-export function isShopOrderable(todayStatus: ShopTodayStatus): boolean {
-  return todayStatus === 'OPEN'
+type ShopOpenFields = Pick<
+  PublicShopSummary,
+  'isOpenNow' | 'openingTime' | 'todayStatus' | 'todayStatusReason'
+>
+
+function isOutsideHours(shop: ShopOpenFields): boolean {
+  return shop.todayStatus !== 'CLOSED' && shop.isOpenNow === false
+}
+
+/** What customers see: the owner's answer for today, and the opening hours. The server refuses
+ *  orders by the same two rules. */
+export function isShopTakingOrders(shop: ShopOpenFields): boolean {
+  return shop.todayStatus === 'OPEN' && shop.isOpenNow !== false
+}
+
+export function getShopOpenLabel(shop: ShopOpenFields): string {
+  return isOutsideHours(shop) ? 'Closed now' : getTodayStatusLabel(shop.todayStatus)
+}
+
+export function getShopOpenMessage(shop: ShopOpenFields): string | null {
+  if (!isOutsideHours(shop)) {
+    return getTodayStatusMessage(shop)
+  }
+
+  const [hour = 0, minute = 0] = (shop.openingTime ?? '').split(':').map(Number)
+  return shop.openingTime
+    ? `Opens at ${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}.`
+    : 'Closed right now.'
 }
 
 /**
  * Detects the checkout-time "shop isn't open today" rejection — per the
  * rain-fee/shop-availability contract, `POST /orders` responds `HTTP 403
- * { message, code: 'SHOP_NOT_OPEN_TODAY', data: { todayStatus, reason } }`
+ * { message, details: { code: 'SHOP_NOT_OPEN_TODAY', data: { todayStatus, reason } } }`
  * when a shop's daily status flips to non-OPEN mid-session. Mirrors
  * `getServiceAreaErrorInfo` in `serviceArea.ts`, but keys off the explicit
  * `code` field since the backend actually sends one for this error (unlike
@@ -73,6 +99,8 @@ export interface ShopNotOpenTodayErrorInfo {
   message: string
   todayStatus: ShopTodayStatus | null
   reason: string | null
+  /** Outside opening hours, as opposed to closed for the day. */
+  closedForNow?: boolean
 }
 
 export function getShopNotOpenTodayErrorInfo(
@@ -85,22 +113,26 @@ export function getShopNotOpenTodayErrorInfo(
   const data = error.response.data as
     | {
         message?: string
-        code?: string
-        data?: { todayStatus?: ShopTodayStatus; reason?: string | null }
+        details?: {
+          code?: string
+          data?: { todayStatus?: ShopTodayStatus; reason?: string | null; closedForNow?: boolean }
+        }
       }
     | undefined
+  const details = data?.details
 
-  if (data?.code !== 'SHOP_NOT_OPEN_TODAY') {
+  if (details?.code !== 'SHOP_NOT_OPEN_TODAY') {
     return null
   }
 
   return {
     message:
-      typeof data.message === 'string' && data.message
+      typeof data?.message === 'string' && data.message
         ? data.message
         : 'This shop is not open today.',
-    todayStatus: data.data?.todayStatus ?? null,
-    reason: data.data?.reason ?? null,
+    todayStatus: details.data?.todayStatus ?? null,
+    reason: details.data?.reason ?? null,
+    closedForNow: details.data?.closedForNow ?? false,
   }
 }
 
@@ -111,7 +143,7 @@ export function formatShopNotOpenTodayMessage(
     return "This shop hasn't confirmed today's hours yet, so it can't accept orders right now. Please check back soon."
   }
 
-  if (info.todayStatus === 'CLOSED') {
+  if (info.todayStatus === 'CLOSED' && !info.closedForNow) {
     return info.reason
       ? `This shop is closed today (${info.reason}). Please try again tomorrow or choose another shop.`
       : 'This shop is closed today. Please try again tomorrow or choose another shop.'

@@ -64,7 +64,10 @@ export interface PublicShopSummary {
   minimumOrderAmount: number
   deliveryFee: number
   deliveryEnabled: boolean
+  /** Inside opening hours right now; null when the shop has none set. */
   isOpenNow: boolean | null
+  openingTime: string | null
+  closingTime: string | null
   /**
    * Live, computed ETA in minutes (queue + weather, plus distance when the
    * caller passed `lat`/`lng`). List responses (`GET /public/shops`) use a
@@ -90,8 +93,6 @@ export interface PublicShopDetail extends PublicShopSummary {
   addressLine1: string
   addressLine2: string | null
   pincode: string
-  openingTime: string | null
-  closingTime: string | null
   serviceRadiusKm: number | null
   /** `null` until the shop has at least one review. */
   averageRating: number | null

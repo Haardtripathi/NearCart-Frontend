@@ -14,7 +14,7 @@ import type {
 import type { CartItem } from '@/types/cart'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { packSizeLabel } from '@/utils/packSize'
-import { getTodayStatusLabel } from '@/utils/shopAvailability'
+import { getShopOpenLabel, isShopTakingOrders } from '@/utils/shopAvailability'
 
 interface CrossShopProductCardProps {
   product: PublicSearchResultItem
@@ -78,7 +78,7 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
   const showMrp = (product.mrp ?? 0) > product.price
   const isOutOfStock = product.stockStatus === 'OUT_OF_STOCK'
   const hasMultipleVariants = product.hasVariants && product.variantCount > 1
-  const orderingDisabled = product.shop.todayStatus !== 'OPEN'
+  const orderingDisabled = !isShopTakingOrders(product.shop)
 
   const productCartItems = items.filter((item) => item.productId === product.id)
   const defaultCartItem = productCartItems.find(
@@ -149,7 +149,7 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
               disabled
               type="button"
             >
-              {getTodayStatusLabel(product.shop.todayStatus)}
+              {getShopOpenLabel(product.shop)}
             </button>
           ) : hasMultipleVariants ? (
             <>
