@@ -90,31 +90,40 @@ export function CustomerOrdersPage() {
               <thead>
                 <tr className="text-slate-500">
                   <th className="pb-3 font-medium">Order</th>
-                  <th className="pb-3 font-medium">Shop</th>
+                  <th className="hidden pb-3 font-medium md:table-cell">Shop</th>
                   <th className="pb-3 font-medium">Status</th>
-                  <th className="pb-3 font-medium">Placed</th>
+                  <th className="hidden pb-3 font-medium md:table-cell">Placed</th>
                   <th className="pb-3 font-medium">Total</th>
-                  <th className="pb-3 font-medium">Action</th>
+                  <th className="hidden pb-3 font-medium md:table-cell">Action</th>
                 </tr>
               </thead>
               <StaggerTableBody className="divide-y divide-slate-100 text-slate-700">
                 {orders.map((order) => (
                   <StaggerTableRow key={order.id}>
                     <td className="py-4 font-semibold text-ink-900">
-                      {order.orderNumber}
+                      <span className="hidden md:inline">{order.orderNumber}</span>
+                      {/* Phone: one tappable cell instead of six squeezed columns. */}
+                      <Link className="block pr-3 md:hidden" to={`/orders/${order.id}`}>
+                        <span className="whitespace-nowrap text-nearkart-700">{order.orderNumber}</span>
+                        <span className="mt-1 block text-xs font-normal text-slate-500">
+                          {order.shopName}
+                          <br />
+                          {formatDateTime(order.placedAt)}
+                        </span>
+                      </Link>
                     </td>
-                    <td className="py-4">{order.shopName}</td>
+                    <td className="hidden py-4 md:table-cell">{order.shopName}</td>
                     <td className="py-4">
                       <StatusPill
                         label={ORDER_STATUS_LABELS[order.status]}
                         tone={ORDER_STATUS_TONES[order.status]}
                       />
                     </td>
-                    <td className="py-4">{formatDateTime(order.placedAt)}</td>
+                    <td className="hidden py-4 md:table-cell">{formatDateTime(order.placedAt)}</td>
                     <td className="py-4 font-semibold text-nearkart-700">
                       {formatCurrency(order.totalAmount)}
                     </td>
-                    <td className="py-4">
+                    <td className="hidden py-4 md:table-cell">
                       <Link
                         className="rounded font-semibold text-nearkart-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-nearkart-100"
                         to={`/orders/${order.id}`}

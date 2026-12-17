@@ -255,63 +255,29 @@ export function MainLayout() {
       </main>
 
       <footer className="mt-auto border-t border-ink-100 bg-white transition-colors">
-        <div className="mx-auto w-full max-w-7xl px-6 py-12 sm:px-8 sm:py-16 lg:px-10">
-          <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
-            <div className="space-y-6">
-              <div className="flex items-center gap-3">
-                <img alt="NearKart" className="h-8 w-8 opacity-90" src={brandMark} />
-                <span className="font-display text-xl font-bold tracking-tight text-ink-900">NearKart</span>
-              </div>
-              <p className="max-w-xs text-sm leading-7 text-ink-500">
-                Connecting neighborhood shoppers with local stores for a cleaner, more sustainable commerce experience.
-              </p>
-              <div className="flex gap-4">
-                {/* Social icons placeholder */}
-                <div className="h-8 w-8 rounded-lg bg-ink-50" />
-                <div className="h-8 w-8 rounded-lg bg-ink-50" />
-                <div className="h-8 w-8 rounded-lg bg-ink-50" />
+        <div className="mx-auto w-full max-w-7xl px-6 py-8 sm:px-8 sm:py-10 lg:px-10">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <img alt="" className="h-8 w-8 opacity-90" src={brandMark} />
+              <div>
+                <p className="font-display text-lg font-bold tracking-tight text-ink-900">NearKart</p>
+                <p className="text-sm text-ink-500">Order from shops in your neighbourhood.</p>
               </div>
             </div>
-
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-[0.2em] text-ink-900">Marketplace</h4>
-              <ul className="mt-6 space-y-4 text-sm text-ink-500">
-                <li><Link className="hover:text-nearkart-600 transition" to="/shops">Browse Shops</Link></li>
-                <li><Link className="hover:text-nearkart-600 transition" to="/shops">Special Offers</Link></li>
-                <li><Link className="hover:text-nearkart-600 transition" to="/shops">New Arrivals</Link></li>
-                <li><Link className="hover:text-nearkart-600 transition" to="/shops">Delivery Areas</Link></li>
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-[0.2em] text-ink-900">Resources</h4>
-              <ul className="mt-6 space-y-4 text-sm text-ink-500">
-                <li><Link className="hover:text-nearkart-600 transition" to="/">Help Center</Link></li>
-                <li><Link className="hover:text-nearkart-600 transition" to="/">Merchant Guide</Link></li>
-                <li><Link className="hover:text-nearkart-600 transition" to="/">Rider Support</Link></li>
-                <li><Link className="hover:text-nearkart-600 transition" to="/">Privacy Policy</Link></li>
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-[0.2em] text-ink-900">Join the Mission</h4>
-              <ul className="mt-6 space-y-4 text-sm text-ink-500">
-                <li><Link className="hover:text-nearkart-600 transition" to="/register/customer">Become a Shopper</Link></li>
-                <li><Link className="hover:text-nearkart-600 transition" to="/register/shop-owner">Register as Seller</Link></li>
-                <li><Link className="hover:text-nearkart-600 transition" to="/">Apply as Rider</Link></li>
-                <li><Link className="hover:text-nearkart-600 transition" to="/">Careers</Link></li>
-              </ul>
-            </div>
+            {/* Only pages that exist — add Help, Privacy and Terms here once they do. */}
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-6 text-sm font-semibold text-ink-600">
+              <Link className="py-2 transition hover:text-nearkart-600" to="/shops">Browse shops</Link>
+              {user ? null : (
+                <>
+                  <Link className="py-2 transition hover:text-nearkart-600" to="/register/customer">Create an account</Link>
+                  <Link className="py-2 transition hover:text-nearkart-600" to="/register/shop-owner">Sell on NearKart</Link>
+                </>
+              )}
+            </nav>
           </div>
-
-          <div className="mt-16 flex flex-col gap-6 border-t border-ink-50 pt-8 text-xs font-medium text-ink-400 sm:flex-row sm:items-center sm:justify-between">
-            <p>© 2026 NearKart Commerce. All rights reserved.</p>
-            <div className="flex gap-8">
-              <button className="hover:text-ink-600 transition">Terms</button>
-              <button className="hover:text-ink-600 transition">Privacy</button>
-              <button className="hover:text-ink-600 transition">Cookies</button>
-            </div>
-          </div>
+          <p className="mt-6 border-t border-ink-50 pt-6 text-xs font-medium text-ink-400">
+            © 2026 NearKart Commerce. All rights reserved.
+          </p>
         </div>
       </footer>
     </div>

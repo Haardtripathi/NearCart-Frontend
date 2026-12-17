@@ -107,7 +107,7 @@ export function HomePage() {
             onSubmit={handleHeroSearchSubmit}
           >
             <input
-              className="h-14 flex-1 rounded-2xl border-none bg-white/95 px-6 text-base font-medium text-ink-900 shadow-lg outline-none placeholder:text-ink-300 focus:ring-2 focus:ring-sun-400"
+              className="h-14 shrink-0 rounded-2xl border-none sm:flex-1 bg-white/95 px-6 text-base font-medium text-ink-900 shadow-lg outline-none placeholder:text-ink-300 focus:ring-2 focus:ring-sun-400"
               onChange={(event) => setHeroQuery(event.target.value)}
               placeholder="Search for milk, rice, medicines..."
               type="search"
