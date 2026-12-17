@@ -169,7 +169,9 @@ export const useCartStore = create<CartStore>()(
           carts: withShopItems(
             state.carts,
             shopId,
-            mapShopItemQuantity(state.carts[shopId]?.items ?? [], cartItemId, (item) => Math.max(1, item.quantity - 1)),
+            (state.carts[shopId]?.items ?? []).flatMap((item) =>
+              item.cartItemId !== cartItemId ? [item] : item.quantity > 1 ? [{ ...item, quantity: item.quantity - 1 }] : [],
+            ),
           ),
         }))
       },

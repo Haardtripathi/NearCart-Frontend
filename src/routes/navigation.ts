@@ -6,6 +6,5 @@ export const primaryNavigation = [
   { label: 'Home', to: '/', customerOnly: false },
   { label: 'Shops', to: '/shops', customerOnly: false },
   { label: 'Cart', to: '/cart', customerOnly: false },
-  { label: 'Checkout', to: '/checkout', customerOnly: true },
   { label: 'Orders', to: '/orders', customerOnly: true },
 ] as const

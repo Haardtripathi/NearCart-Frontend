@@ -253,7 +253,7 @@ export function OrderDetailsPage() {
           description: item.description ?? null,
           brand: item.brand?.name ?? null,
           category: item.category?.name ?? null,
-          unitLabel: item.unitLabel ?? null,
+          unitLabel: item.packSize ?? null,
           image: item.image ?? null,
           price: item.price ?? 0,
           mrp: item.mrp ?? null,

@@ -3,6 +3,7 @@ import { ProductImage } from '@/components/shop/ProductImage'
 import { PhotoThumbnails } from '@/components/photo/PhotoPricesCard'
 import type { CartItem } from '@/types/cart'
 import { formatCurrency } from '@/utils/formatCurrency'
+import { isMeaningfulUnitLabel } from '@/utils/packSize'
 
 interface CartItemCardProps {
   item: CartItem
@@ -59,7 +60,7 @@ export function CartItemCard({
         <div className="space-y-1">
           <h2 className="font-display text-lg font-bold text-ink-900">{item.name}</h2>
           <p className="text-sm text-ink-500">
-            {[item.brand, item.unitLabel].filter(Boolean).join(' • ')}
+            {[item.brand, isMeaningfulUnitLabel(item.unitLabel) ? item.unitLabel : null].filter(Boolean).join(' • ')}
           </p>
         </div>
 

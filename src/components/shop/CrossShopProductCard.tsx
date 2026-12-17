@@ -13,6 +13,7 @@ import type {
 } from '@/types/api'
 import type { CartItem } from '@/types/cart'
 import { formatCurrency } from '@/utils/formatCurrency'
+import { packSizeLabel } from '@/utils/packSize'
 import { getTodayStatusLabel } from '@/utils/shopAvailability'
 
 interface CrossShopProductCardProps {
@@ -47,7 +48,7 @@ function createCartItem(
     description: product.description,
     brand: product.brand?.name ?? null,
     category: product.category?.name ?? null,
-    unitLabel: variant?.unitLabel ?? product.unitLabel,
+    unitLabel: packSizeLabel(product, variant),
     image: variant?.imageUrl ?? product.image,
     price: variant?.price ?? product.price,
     mrp: variant?.mrp ?? product.mrp,
@@ -96,11 +97,11 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
   }
 
   return (
-    <article className="flex h-full w-full flex-col rounded-[1.75rem] border border-white/80 bg-white/95 p-5 shadow-[0_20px_70px_-45px_rgba(28,20,10,0.45)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_70px_-40px_rgba(28,20,10,0.5)]">
-      <Link className="mb-4 block overflow-hidden rounded-[1.35rem] bg-nearkart-50" to={`/shops/${product.shop.slug}`}>
+    <article className="flex h-full w-full flex-col rounded-[1.25rem] border border-white/80 bg-white/95 p-3 sm:rounded-[1.75rem] sm:p-5 shadow-[0_20px_70px_-45px_rgba(28,20,10,0.45)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_70px_-40px_rgba(28,20,10,0.5)]">
+      <Link className="mb-3 block overflow-hidden rounded-2xl sm:mb-4 sm:rounded-[1.35rem] bg-nearkart-50" to={`/shops/${product.shop.slug}`}>
         <ProductImage
           category={product.category?.name}
-          className="h-36 w-full"
+          className="h-28 w-full sm:h-36"
           image={product.image}
           name={product.name}
         />
@@ -114,21 +115,23 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
           {product.shop.name}
         </Link>
 
-        <div className="mt-1 flex items-start justify-between gap-2">
-          <h3 className="font-display text-lg leading-tight text-ink-900 line-clamp-2">
+        <div className="mt-1 flex flex-col items-start gap-2">
+          <h3 className="font-display text-base font-bold leading-snug text-ink-900 line-clamp-2">
             {product.name}
           </h3>
-          <StatusPill
-            label={product.stockStatus.replaceAll('_', ' ')}
-            tone={stockToneByStatus[product.stockStatus]}
-          />
+          {product.stockStatus === 'IN_STOCK' ? null : (
+            <StatusPill
+              label={product.stockStatus.replaceAll('_', ' ')}
+              tone={stockToneByStatus[product.stockStatus]}
+            />
+          )}
         </div>
 
         <p className="mt-1 text-xs text-slate-500">
-          {[product.brand?.name, product.unitLabel].filter(Boolean).join(' • ')}
+          {[product.brand?.name, packSizeLabel(product)].filter(Boolean).join(' • ')}
         </p>
 
-        <div className="mt-4 flex flex-wrap items-end gap-2">
+        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-3">
           <div className="text-lg font-semibold text-ink-900">
             {formatCurrency(product.price)}
           </div>
@@ -139,7 +142,7 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
           ) : null}
         </div>
 
-        <div className="mt-4">
+        <div className="mt-3">
           {orderingDisabled ? (
             <button
               className="inline-flex w-full cursor-not-allowed items-center justify-center rounded-full bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-400"
@@ -172,6 +175,8 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
             </>
           ) : (defaultCartItem?.quantity ?? 0) > 0 ? (
             <QuantityControl
+              canRemove
+              className="w-full justify-between"
               max={product.availableQty}
               onChange={(quantity) =>
                 defaultCartItem && updateQty(defaultCartItem.cartItemId, quantity)

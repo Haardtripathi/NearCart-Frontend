@@ -17,6 +17,7 @@ import type { PublicCatalogProduct, PublicCatalogVariant, PublicShopDetail } fro
 import type { CartItem } from '@/types/cart'
 import { formatLiveEta, getLiveEtaTone } from '@/utils/deliveryEta'
 import { formatCurrency } from '@/utils/formatCurrency'
+import { packSizeLabel } from '@/utils/packSize'
 import { appendUniqueBy } from '@/utils/pagedList'
 import { getTodayStatusLabel, getTodayStatusMessage } from '@/utils/shopAvailability'
 
@@ -68,7 +69,7 @@ function createCartItem(
     description: product.description,
     brand: product.brand?.name ?? null,
     category: product.category?.name ?? null,
-    unitLabel: variant?.unitLabel ?? product.unitLabel,
+    unitLabel: packSizeLabel(product, variant),
     image: variant?.imageUrl ?? product.image,
     price: variant?.price ?? product.price,
     mrp: variant?.mrp ?? product.mrp,
@@ -409,16 +410,16 @@ export function ShopDetailsPage() {
           ) : null}
 
           {isLoading ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
               {Array.from({ length: 6 }, (_, index) => (
                 <div
                   key={`product-skeleton-${index}`}
-                  className="h-[420px] animate-pulse rounded-[2rem] bg-ink-50"
+                  className="h-64 animate-pulse sm:h-[420px] rounded-[2rem] bg-ink-50"
                 />
               ))}
             </div>
           ) : (
-            <StaggerGrid className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <StaggerGrid className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
               {products.map((product) => {
                 const productCartItems = items.filter(
                   (item) => item.productId === product.id,
@@ -508,7 +509,7 @@ export function ShopDetailsPage() {
 
         <aside className="relative">
           <div className="sticky top-28 space-y-6">
-            <article className="overflow-hidden rounded-[2.5rem] border border-ink-100 bg-white shadow-glass transition-all hover:shadow-glass-strong">
+            <article className="hidden overflow-hidden rounded-[2.5rem] border border-ink-100 bg-white shadow-glass lg:block transition-all hover:shadow-glass-strong">
               <div className="border-b border-ink-50 bg-ink-50/30 px-8 py-6">
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-nearkart-600">
                   Quick Cart

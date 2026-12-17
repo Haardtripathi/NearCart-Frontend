@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
 import brandMark from '@/assets/nearkart-mark.svg'
+import { ViewCartBar } from '@/components/cart/ViewCartBar'
 import { VerifyEmailBanner } from '@/components/auth/VerifyEmailBanner'
 import { LocationBar } from '@/components/location/LocationBar'
 import { PageTransition } from '@/components/shared/PageTransition'
@@ -58,32 +59,30 @@ export function MainLayout() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-ink-100/60 bg-[rgba(255,251,247,0.88)] backdrop-blur-xl transition-all">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3 sm:px-8 lg:px-10">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3 lg:flex-nowrap lg:gap-3 sm:px-8 lg:px-10">
           <NavLink className="flex items-center gap-3 transition-transform hover:scale-[1.02]" to="/">
             <img
               alt="NearKart"
               className="h-10 w-10 rounded-xl border border-white/70 bg-white/80 shadow-md"
               src={brandMark}
             />
-            <div className="hidden sm:block">
+            <div className="hidden sm:block lg:hidden xl:block">
               <p className="font-display text-xl font-bold tracking-tight text-ink-900">NearKart</p>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-nearkart-600/80">
-                Local Commerce
-              </p>
             </div>
           </NavLink>
 
-          <div className="hidden shrink-0 border-l border-ink-100 pl-2 lg:block">
+          <div className="hidden min-w-0 max-w-56 shrink border-l border-ink-100 pl-2 lg:block">
             <LocationBar />
           </div>
 
-          <div className="order-4 w-full lg:order-none lg:w-auto lg:flex-1 lg:px-4">
+          <div className="order-4 w-full lg:order-none lg:w-auto lg:min-w-0 lg:flex-1 xl:px-3">
             <HeaderSearchBar />
           </div>
 
-          <nav className="hidden flex-1 flex-wrap justify-start gap-1 rounded-2xl border border-ink-100/50 bg-ink-50/30 p-1 lg:flex lg:w-auto lg:flex-none lg:justify-end">
+          <nav className="hidden flex-1 shrink-0 justify-start gap-1 rounded-2xl border border-ink-100/50 bg-ink-50/30 p-1 lg:flex lg:w-auto lg:flex-none lg:justify-end">
             {primaryNavigation
-              .filter((item) => !item.customerOnly || !user || user.role === 'CUSTOMER')
+              // The logo is the way home here; the room goes to search.
+              .filter((item) => item.to !== '/' && (!item.customerOnly || !user || user.role === 'CUSTOMER'))
               .map((item) => (
               <NavLink key={item.to} className={navLinkClassName} to={item.to}>
                 <span className="inline-flex items-center gap-2">
@@ -103,14 +102,14 @@ export function MainLayout() {
             ))}
           </nav>
 
-          <div className="hidden items-center gap-3 lg:flex">
+          <div className="hidden shrink-0 items-center gap-2 whitespace-nowrap lg:flex">
             {user ? (
               <>
                 <Link
                   className="group inline-flex items-center gap-2 rounded-xl border border-ink-100 bg-white px-4 py-2 text-sm font-medium text-ink-700 transition-all hover:border-nearkart-300 hover:bg-nearkart-50"
                   to={user.dashboardPath}
                 >
-                  <span className="text-xs text-ink-400 group-hover:text-nearkart-600 transition-colors">{formatRoleLabel(user.role)}</span>
+                  <span className="text-xs text-ink-400 group-hover:text-nearkart-600 transition-colors hidden xl:inline">{formatRoleLabel(user.role)}</span>
                   <span className="font-semibold text-ink-900 underline decoration-nearkart-200 underline-offset-4 group-hover:decoration-nearkart-400 transition-all">
                     Dashboard
                   </span>
@@ -253,6 +252,8 @@ export function MainLayout() {
         <VerifyEmailBanner />
         <PageTransition />
       </main>
+
+      <ViewCartBar />
 
       <footer className="mt-auto border-t border-ink-100 bg-white transition-colors">
         <div className="mx-auto w-full max-w-7xl px-6 py-8 sm:px-8 sm:py-10 lg:px-10">

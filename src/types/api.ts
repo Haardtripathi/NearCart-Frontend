@@ -237,6 +237,8 @@ export interface ValidatedCartItem {
   category?: CatalogNamedValue | null
   brand?: CatalogNamedValue | null
   unitLabel?: string | null
+  /** What to show the shopper ("5 kg"); unitLabel is the raw unit. */
+  packSize?: string | null
   requestedQuantity: number
   quantityAccepted: number
   quantity?: number

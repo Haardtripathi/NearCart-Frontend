@@ -4,6 +4,7 @@ import { QuantityControl } from '@/components/cart/QuantityControl'
 import { StatusPill } from '@/components/StatusPill'
 import type { PublicCatalogProduct, PublicCatalogVariant } from '@/types/api'
 import { formatCurrency } from '@/utils/formatCurrency'
+import { isMeaningfulUnitLabel } from '@/utils/packSize'
 
 interface VariantPickerModalProps {
   product: PublicCatalogProduct
@@ -106,7 +107,7 @@ export function VariantPickerModal({
                 <div className="min-w-[140px] flex-1">
                   <p className="font-bold text-ink-900">
                     {variant.name}
-                    {variant.unitLabel ? (
+                    {isMeaningfulUnitLabel(variant.unitLabel) ? (
                       <span className="ml-1 font-normal text-ink-400">
                         · {variant.unitLabel}
                       </span>
@@ -130,6 +131,7 @@ export function VariantPickerModal({
 
                 {quantityInCart > 0 ? (
                   <QuantityControl
+                    canRemove
                     max={variant.stock.availableQty}
                     onChange={(quantity) => onUpdateQty(variant, quantity)}
                     onDecrease={() => onDecrease(variant)}

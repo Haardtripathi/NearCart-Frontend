@@ -6,6 +6,7 @@ import { ProductImage } from '@/components/shop/ProductImage'
 import { VariantPickerModal } from '@/components/shop/VariantPickerModal'
 import type { PublicCatalogProduct, PublicCatalogVariant } from '@/types/api'
 import { formatCurrency } from '@/utils/formatCurrency'
+import { packSizeLabel } from '@/utils/packSize'
 
 interface ProductCardProps {
   product: PublicCatalogProduct
@@ -61,11 +62,11 @@ export function ProductCard({
   const hasMultipleVariants = product.hasVariants && product.variantCount > 1
 
   return (
-    <article className="flex h-full flex-col rounded-[1.75rem] border border-white/80 bg-white/95 p-5 shadow-[0_20px_70px_-45px_rgba(28,20,10,0.45)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_70px_-40px_rgba(28,20,10,0.5)]">
-      <div className="mb-4 overflow-hidden rounded-[1.35rem] bg-nearkart-50">
+    <article className="flex h-full flex-col rounded-[1.25rem] border border-white/80 bg-white/95 p-3 sm:rounded-[1.75rem] sm:p-5 shadow-[0_20px_70px_-45px_rgba(28,20,10,0.45)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_70px_-40px_rgba(28,20,10,0.5)]">
+      <div className="mb-3 overflow-hidden rounded-2xl sm:mb-4 sm:rounded-[1.35rem] bg-nearkart-50">
         <ProductImage
           category={product.category?.name}
-          className="h-44 w-full"
+          className="h-28 w-full sm:h-44"
           iconClassName="text-4xl"
           image={product.image}
           name={product.name}
@@ -73,23 +74,26 @@ export function ProductCard({
       </div>
 
       <div className="flex flex-1 flex-col">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col-reverse items-start gap-2">
           <div>
-            <h2 className="font-display text-2xl text-ink-900">
+            <h2 className="line-clamp-2 font-display text-base font-bold leading-snug text-ink-900 sm:text-lg">
               {product.name}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              {[product.brand?.name, product.unitLabel].filter(Boolean).join(' • ')}
+            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+              {[product.brand?.name, packSizeLabel(product)].filter(Boolean).join(' • ')}
             </p>
           </div>
-          <StatusPill
-            label={product.stockStatus.replaceAll('_', ' ')}
-            tone={stockToneByStatus[product.stockStatus]}
-          />
+          {/* Only worth saying when it is not simply in stock. */}
+          {product.stockStatus === 'IN_STOCK' ? null : (
+            <StatusPill
+              label={product.stockStatus.replaceAll('_', ' ')}
+              tone={stockToneByStatus[product.stockStatus]}
+            />
+          )}
         </div>
 
-        <div className="mt-5 flex flex-wrap items-end gap-3">
-          <div className="text-xl font-semibold text-ink-900">
+        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-3 sm:pt-5">
+          <div className="text-lg font-bold text-ink-900">
             {formatCurrency(product.price)}
           </div>
           {showMrp ? (
@@ -97,17 +101,17 @@ export function ProductCard({
               {formatCurrency(product.mrp ?? 0)}
             </div>
           ) : null}
-          {!isOutOfStock ? (
-            <div className="text-sm text-slate-500">
-              {product.availableQty} left
+          {!isOutOfStock && product.availableQty <= 5 ? (
+            <div className="text-xs font-semibold text-amber-700">
+              Only {product.availableQty} left
             </div>
           ) : null}
         </div>
 
-        <div className="mt-6">
+        <div className="mt-3 sm:mt-5">
           {orderingDisabled ? (
             <button
-              className="inline-flex w-full cursor-not-allowed items-center justify-center rounded-full bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-400"
+              className="inline-flex w-full cursor-not-allowed items-center justify-center rounded-full bg-slate-100 px-3 py-3 text-sm font-semibold text-slate-400"
               disabled
               type="button"
             >
@@ -116,7 +120,7 @@ export function ProductCard({
           ) : hasMultipleVariants ? (
             <>
               <button
-                className="inline-flex w-full items-center justify-center rounded-full bg-nearkart-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-nearkart-700"
+                className="inline-flex w-full items-center justify-center rounded-full bg-nearkart-600 px-3 py-3 text-sm font-semibold text-white transition hover:bg-nearkart-700"
                 onClick={() => setIsVariantPickerOpen(true)}
                 type="button"
               >
@@ -134,21 +138,18 @@ export function ProductCard({
               />
             </>
           ) : quantityInCart > 0 ? (
-            <div className="space-y-3">
-              <QuantityControl
-                max={product.availableQty}
-                onChange={onUpdateQty}
-                onDecrease={onDecreaseQty}
-                onIncrease={onIncreaseQty}
-                quantity={quantityInCart}
-              />
-              <p className="text-sm text-slate-500">
-                {quantityInCart} in cart
-              </p>
-            </div>
+            <QuantityControl
+              canRemove
+              className="w-full justify-between"
+              max={product.availableQty}
+              onChange={onUpdateQty}
+              onDecrease={onDecreaseQty}
+              onIncrease={onIncreaseQty}
+              quantity={quantityInCart}
+            />
           ) : (
             <button
-              className="inline-flex w-full items-center justify-center rounded-full bg-nearkart-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-nearkart-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+              className="inline-flex w-full items-center justify-center rounded-full bg-nearkart-600 px-3 py-3 text-sm font-semibold text-white transition hover:bg-nearkart-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
               disabled={isOutOfStock}
               onClick={onAddToCart}
               type="button"

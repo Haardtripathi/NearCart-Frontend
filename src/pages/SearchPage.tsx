@@ -185,7 +185,7 @@ export function SearchPage() {
 
       {isValidQuery ? (
         isLoading || isLocating ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
             {Array.from({ length: 8 }, (_, index) => (
               <div
                 key={`search-result-skeleton-${index}`}
@@ -209,7 +209,7 @@ export function SearchPage() {
                 ? ` · from ${meta?.shopsSearched} of ${meta?.shopsTotal} shops`
                 : null}
             </p>
-            <StaggerGrid className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <StaggerGrid className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
               {items.map((item) => (
                 <StaggerItem key={`${item.id}:${item.variantId}`}>
                   <CrossShopProductCard product={item} />
