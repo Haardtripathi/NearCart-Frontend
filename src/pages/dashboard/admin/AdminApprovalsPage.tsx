@@ -150,8 +150,31 @@ export function AdminApprovalsPage() {
                             {approval.owner.profile.businessName}
                           </p>
                           <p>
+                            <span className="font-semibold text-ink-900">Phone:</span>{' '}
+                            {approval.shop.phone}
+                          </p>
+                          <p>
                             <span className="font-semibold text-ink-900">Email:</span>{' '}
-                            {approval.owner.user.email}
+                            {approval.shop.email ?? approval.owner.user.email}
+                          </p>
+                          <p>
+                            <span className="font-semibold text-ink-900">Address:</span>{' '}
+                            {[approval.shop.addressLine1, approval.shop.addressLine2, approval.shop.city, approval.shop.pincode]
+                              .filter(Boolean)
+                              .join(', ')}
+                            {approval.shop.latitude != null && approval.shop.longitude != null ? (
+                              <>
+                                {' '}
+                                <a
+                                  className="font-semibold text-nearkart-700 underline"
+                                  href={`https://www.google.com/maps?q=${approval.shop.latitude},${approval.shop.longitude}`}
+                                  rel="noreferrer"
+                                  target="_blank"
+                                >
+                                  See on map
+                                </a>
+                              </>
+                            ) : null}
                           </p>
                         </div>
                       </div>
