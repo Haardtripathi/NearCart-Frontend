@@ -213,6 +213,8 @@ export interface Order {
   driverAcceptedAt?: string | null
   /** Order detail only. The reason the shop gave for rejecting the order, if any. */
   rejectionReason?: string | null
+  /** Order detail only. Remaining delivery time when an estimate is available. */
+  tracking?: { deliveryEtaMinutes: number | null } | null
   createdAt: string
   updatedAt: string
   /** True only while `status === 'PENDING_CONFIRMATION'` — drives whether a cancel button shows. */

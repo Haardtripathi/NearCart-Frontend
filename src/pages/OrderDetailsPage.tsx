@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { cancelOrder, getOrderById, respondToPartialFulfilment } from '@/api/orders'
@@ -51,6 +51,10 @@ const ORDER_POLL_INTERVAL_MS = 18_000
 
 export function OrderDetailsPage() {
   const { orderId = '' } = useParams()
+  return <OrderDetails key={orderId} orderId={orderId} />
+}
+
+function OrderDetails({ orderId }: { orderId: string }) {
   const navigate = useNavigate()
   const cartsByShop = useCartStore((state) => state.carts)
   const replaceShopCart = useCartStore((state) => state.replaceShopCart)
@@ -64,12 +68,14 @@ export function OrderDetailsPage() {
   const [reorderErrorMessage, setReorderErrorMessage] = useState<string | null>(null)
   const [partialAction, setPartialAction] = useState<'accept' | 'decline' | null>(null)
   const [partialErrorMessage, setPartialErrorMessage] = useState<string | null>(null)
+  const latestRead = useRef(0)
 
   const loadOrder = useCallback(
     async ({ silent }: { silent: boolean }) => {
       if (!orderId) {
         return
       }
+      const read = ++latestRead.current
 
       if (silent) {
         setIsRefreshing(true)
@@ -77,13 +83,19 @@ export function OrderDetailsPage() {
 
       try {
         const response = await getOrderById(orderId)
-        setOrder(response.item)
-        setErrorMessage(null)
+        if (read === latestRead.current) {
+          setOrder(response.item)
+          setErrorMessage(null)
+        }
       } catch (error) {
-        setErrorMessage(getApiErrorMessage(error, 'Unable to load order details right now.'))
+        if (read === latestRead.current) {
+          setErrorMessage(getApiErrorMessage(error, 'Unable to load order details right now.'))
+        }
       } finally {
-        setIsLoading(false)
-        setIsRefreshing(false)
+        if (read === latestRead.current) {
+          setIsLoading(false)
+          setIsRefreshing(false)
+        }
       }
     },
     [orderId],
@@ -91,15 +103,7 @@ export function OrderDetailsPage() {
 
   useEffect(() => {
     void loadOrder({ silent: false })
-    // Previously fetch-on-mount only (see the old comment this replaced: "no live/websocket
-    // updates in Phase 1, re-fetch on mount/navigation, use 'Refresh status' to check again").
-    // Lightweight polling closes most of that gap without needing a websocket/SSE server: while
-    // this page is open and the order hasn't reached a terminal state, silently refetch every
-    // 18s so a status change made by the shop/driver shows up without the visitor having to
-    // tap "Refresh status" or navigate away and back. No library primitive available for this
-    // (no TanStack Query/SWR in this codebase's dependencies — checked package.json), so a plain
-    // interval is the codebase-consistent approach here, matching the manual `loadOrder({
-    // silent: true })` call the existing "Refresh status" button already uses.
+    return () => { latestRead.current += 1 }
   }, [loadOrder])
 
   useEffect(() => {
@@ -148,7 +152,11 @@ export function OrderDetailsPage() {
 
     try {
       const response = await cancelOrder(order.id)
+      // A poll that started before cancellation may still contain the pre-cancellation status.
+      latestRead.current += 1
       setOrder(response.item)
+      setErrorMessage(null)
+      setIsRefreshing(false)
     } catch (error) {
       // 409 means the shop already acted on the order (or it was already cancelled) — surface
       // the backend's own message rather than inventing a different one, same convention as
@@ -608,6 +616,13 @@ export function OrderDetailsPage() {
             <article className="rounded-3xl border border-ink-100 bg-white p-6 shadow-sm">
               <h4 className="mb-4 text-[10px] font-bold uppercase tracking-wider text-nearkart-600">Delivery Details</h4>
               <div className="space-y-4 text-xs leading-relaxed text-ink-500">
+                {order.tracking?.deliveryEtaMinutes != null ? (
+                  <p className="font-semibold text-ink-900" aria-live="polite">
+                    Estimated arrival in {order.tracking.deliveryEtaMinutes} min
+                  </p>
+                ) : order.status === 'OUT_FOR_DELIVERY' ? (
+                  <p>Delivery estimate temporarily unavailable</p>
+                ) : null}
                 <div className="space-y-1">
                   <p className="font-bold text-ink-900">{order.customerName}</p>
                   <p>{order.customerPhone}</p>
