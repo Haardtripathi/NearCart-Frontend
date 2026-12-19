@@ -6,6 +6,7 @@ import { validateCart } from '@/api/shops'
 import { PageHeader } from '@/components/PageHeader'
 import { StatusPill } from '@/components/StatusPill'
 import { AddItemsCard } from '@/components/order/AddItems'
+import { OrderChats } from '@/components/order/OrderChats'
 import { OrderStatusTimeline } from '@/components/order/OrderStatusTimeline'
 import { PhotoPricesCard, PhotoThumbnails } from '@/components/photo/PhotoPricesCard'
 import { OrderReviewForm, SubmittedOrderReview } from '@/components/order/OrderReviewForm'
@@ -435,6 +436,8 @@ function OrderDetails({ orderId }: { orderId: string }) {
                 <p className="mt-1 text-base font-bold text-ink-900">{driverStatus.text}</p>
               </div>
             ) : null}
+
+            <OrderChats orderId={order.id} />
 
             <PhotoPricesCard order={order} onAnswered={() => loadOrder({ silent: true })} />
 
