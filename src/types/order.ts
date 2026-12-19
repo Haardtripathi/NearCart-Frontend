@@ -224,6 +224,11 @@ export interface Order {
   review: OrderReviewSummary | null
   /** The shop's live partial-fulfilment proposal, if any — see `OrderPartialFulfilment`. */
   partialFulfilment?: OrderPartialFulfilment | null
+  /** "Add more items" right after checkout; null when it isn't possible (any more). */
+  addItems?:
+    | { state: 'AVAILABLE' | 'ADDING'; secondsLeft: number }
+    | { state: 'ADDED'; addedTotal: number }
+    | null
   /** Set by `POST /orders/:id/partial-response` when the shop had already closed or moved the
    *  order, so the answer changed nothing. */
   responseIgnored?: boolean

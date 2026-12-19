@@ -5,6 +5,7 @@ import { cancelOrder, getOrderById, respondToPartialFulfilment } from '@/api/ord
 import { validateCart } from '@/api/shops'
 import { PageHeader } from '@/components/PageHeader'
 import { StatusPill } from '@/components/StatusPill'
+import { AddItemsCard } from '@/components/order/AddItems'
 import { OrderStatusTimeline } from '@/components/order/OrderStatusTimeline'
 import { PhotoPricesCard, PhotoThumbnails } from '@/components/photo/PhotoPricesCard'
 import { OrderReviewForm, SubmittedOrderReview } from '@/components/order/OrderReviewForm'
@@ -390,6 +391,16 @@ function OrderDetails({ orderId }: { orderId: string }) {
                 <p className="text-sm font-bold text-ink-900">{order.shopName}</p>
               </div>
             </div>
+
+            <AddItemsCard
+              onOrder={(updated) => {
+                // A poll that started before this change must not put the old order back.
+                latestRead.current += 1
+                setIsRefreshing(false)
+                setOrder(updated)
+              }}
+              order={order}
+            />
 
             {order.isCancellable && order.cancelReason ? (
               <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

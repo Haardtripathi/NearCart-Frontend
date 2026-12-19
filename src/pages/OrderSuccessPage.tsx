@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
 import { getOrderById } from '@/api/orders'
+import { AddItemsForOrder } from '@/components/order/AddItems'
 import type { Order } from '@/types/order'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { formatWeatherSurchargeLabel } from '@/utils/weatherSurcharge'
@@ -168,7 +169,17 @@ export function OrderSuccessPage() {
           ) : null}
         </div>
 
-        <div className="mt-12 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
+        <div className="mt-8 space-y-4">
+          {(checkout?.orders?.length ? checkout.orders.map((entry) => entry.id) : [orderId]).map((id) => (
+            <AddItemsForOrder
+              key={id}
+              onOrder={(updated) => setOrder((shown) => (shown?.id === updated.id ? updated : shown))}
+              orderId={id}
+            />
+          ))}
+        </div>
+
+        <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
           <Link
             className="flex h-14 w-full items-center justify-center rounded-2xl bg-ink-900 px-8 text-sm font-bold text-white shadow-lg transition hover:shadow-xl active:scale-95 sm:w-auto"
             to={`/orders/${orderId}`}

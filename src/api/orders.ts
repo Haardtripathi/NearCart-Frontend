@@ -41,6 +41,29 @@ export async function respondToPartialFulfilment(orderId: string, accepted: bool
   return data
 }
 
+/** Reopens a just-placed order for a moment so the customer can add items; the shop waits. */
+export async function startAddingItems(orderId: string) {
+  const { data } = await httpClient.post<OrderResponse>(`/orders/${orderId}/add-items/start`)
+  return data
+}
+
+/** The customer adds nothing after all: the shop stops waiting. */
+export async function stopAddingItems(orderId: string) {
+  const { data } = await httpClient.post<OrderResponse>(`/orders/${orderId}/add-items/cancel`)
+  return data
+}
+
+export async function addItemsToOrder(
+  orderId: string,
+  payload: {
+    requestId: string
+    items: Array<{ productId: string; variantId: string | null; quantity: number; expectedPrice: number }>
+  },
+) {
+  const { data } = await httpClient.post<OrderResponse>(`/orders/${orderId}/add-items`, payload)
+  return data
+}
+
 /** Uploads one photo for a photo item and returns its URL. */
 export async function uploadOrderPhoto(photo: Blob) {
   const form = new FormData()
