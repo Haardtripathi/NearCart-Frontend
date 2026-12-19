@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { StatusPill } from '@/components/StatusPill'
 import { AddItemsCard } from '@/components/order/AddItems'
 import { OrderChats } from '@/components/order/OrderChats'
+import { OrderHelp } from '@/components/order/OrderHelp'
 import { OrderStatusTimeline } from '@/components/order/OrderStatusTimeline'
 import { PhotoPricesCard, PhotoThumbnails } from '@/components/photo/PhotoPricesCard'
 import { OrderReviewForm, SubmittedOrderReview } from '@/components/order/OrderReviewForm'
@@ -60,6 +61,7 @@ function OrderDetails({ orderId }: { orderId: string }) {
   const navigate = useNavigate()
   const cartsByShop = useCartStore((state) => state.carts)
   const replaceShopCart = useCartStore((state) => state.replaceShopCart)
+  const [chatWith, setChatWith] = useState<{ side: 'SHOP' | 'DRIVER' } | null>(null)
   const [order, setOrder] = useState<Order | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -437,7 +439,8 @@ function OrderDetails({ orderId }: { orderId: string }) {
               </div>
             ) : null}
 
-            <OrderChats orderId={order.id} />
+            <OrderChats openWith={chatWith} orderId={order.id} />
+            <OrderHelp onChat={(side) => setChatWith({ side })} orderId={order.id} orderStatus={order.status} />
 
             <PhotoPricesCard order={order} onAnswered={() => loadOrder({ silent: true })} />
 

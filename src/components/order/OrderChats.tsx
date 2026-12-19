@@ -84,7 +84,7 @@ function formatTime(iso: string) {
 }
 
 /** The chats of one order; tapping one opens it in place. Nothing is shown when there are none. */
-export function OrderChats({ orderId }: { orderId: string }) {
+export function OrderChats({ orderId, openWith }: { orderId: string; openWith?: { side: OrderChat['with'] } | null }) {
   const [chats, setChats] = useState<OrderChat[]>([])
   const [openRoom, setOpenRoom] = useState<string | null>(null)
 
@@ -98,11 +98,23 @@ export function OrderChats({ orderId }: { orderId: string }) {
   }, [orderId])
   usePolling(refresh, LIST_POLL_MS)
 
+  // Asked for from elsewhere on the page. A new object each time, so it works again after closing.
+  const section = useRef<HTMLElement>(null)
+  const [handled, setHandled] = useState(openWith)
+  if (openWith !== handled) {
+    setHandled(openWith)
+    const wanted = chats.find((chat) => chat.with === openWith?.side && chat.current)
+    if (wanted) setOpenRoom(wanted.room)
+  }
+  useEffect(() => {
+    if (openWith) section.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [openWith])
+
   const shown = chats.filter((chat) => chat.canWrite || chat.lastMessage)
   if (shown.length === 0) return null
 
   return (
-    <section aria-label="Chats" className="order-chats">
+    <section aria-label="Chats" className="order-chats" ref={section}>
       {shown.map((chat) => {
         const open = chat.room === openRoom
         return (
