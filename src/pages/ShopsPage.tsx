@@ -202,7 +202,7 @@ export function ShopsPage() {
   })
 
   const summary = [
-    activeFilters.length > 0
+    activeFilters.some(({ param }) => param !== 'far')
       ? `${delivering.length} of ${plural(deliveringTotal, 'shop')} match`
       : coordinates
         ? `${plural(delivering.length, 'shop')} ${delivering.length === 1 ? 'delivers' : 'deliver'} to you`
@@ -235,8 +235,8 @@ export function ShopsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink-900 sm:text-3xl">
             {search ? `Results for “${search}”` : 'Shops near you'}
           </h1>

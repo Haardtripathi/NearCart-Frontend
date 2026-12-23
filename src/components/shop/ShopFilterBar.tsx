@@ -89,7 +89,7 @@ export function ShopFilterBar({
     >
       {activeCount > 0 ? (
         <button
-          className="h-10 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-bold text-accent-600 underline underline-offset-4 hover:bg-accent-50 lg:order-last"
+          className="h-10 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-bold text-accent-600 underline underline-offset-4 hover:bg-accent-50 lg:order-last lg:px-1"
           onClick={onClear}
           type="button"
         >

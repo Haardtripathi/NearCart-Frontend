@@ -54,11 +54,14 @@ interface ShopMapProps {
   onUnavailable: () => void
 }
 
+/** "₹28", without empty paise: a pin has little room. */
+const formatPinPrice = (price: number) => formatCurrency(price).replace(/\.00$/, '')
+
 /** What a pin says: the price while searching products, else the rating or the time. */
 function getPinText(entry: ShopEntry): string {
   const { shop, matches } = entry
   if (!canDeliverHere(shop)) return shop.deliveryEnabled ? 'Too far' : 'No delivery'
-  if (matches.length > 0) return formatCurrency(matches[0].price)
+  if (matches.length > 0) return formatPinPrice(matches[0].price)
   if (!isShopTakingOrders(shop)) return getShopOpenLabel(shop)
   if (shop.averageRating != null) return `★ ${shop.averageRating.toFixed(1)}`
   const eta = getShownEta(shop)
@@ -68,12 +71,15 @@ function getPinText(entry: ShopEntry): string {
 function getPinLabel(entry: ShopEntry): string {
   const { shop } = entry
   const state = canDeliverHere(shop) ? getShopOpenLabel(shop) : getNoDeliveryLabel(shop)
-  return `${shop.name}, ${state}, ${getPinText(entry)}`
+  const text = getPinText(entry)
+  return [shop.name, state, state.startsWith(text) ? null : text].filter(Boolean).join(', ')
 }
 
 function pinTone(entry: ShopEntry, isSelected: boolean): string {
+  if (!canDeliverHere(entry.shop)) {
+    return isSelected ? 'border-ink-700 bg-ink-600 text-white' : 'border-ink-300 bg-ink-200 text-ink-600'
+  }
   if (isSelected) return 'border-nearkart-700 bg-nearkart-600 text-white'
-  if (!canDeliverHere(entry.shop)) return 'border-ink-300 bg-ink-200 text-ink-600'
   if (!isShopTakingOrders(entry.shop)) return 'border-ink-200 bg-white text-ink-500'
   return 'border-nearkart-500 bg-white text-ink-900'
 }
@@ -112,7 +118,7 @@ function GroupPin({ entries, onClick }: { entries: ShopEntry[]; onClick: () => v
   const prices = entries.flatMap((entry) => (entry.matches[0] ? [entry.matches[0].price] : []))
   const canOrder = entries.some(({ shop }) => canDeliverHere(shop) && isShopTakingOrders(shop))
   const tone = canOrder ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-300 bg-ink-200 text-ink-700'
-  const text = `${entries.length} shops${prices.length > 0 ? ` from ${formatCurrency(Math.min(...prices))}` : ''}`
+  const text = `${entries.length} shops${prices.length > 0 ? ` from ${formatPinPrice(Math.min(...prices))}` : ''}`
 
   return (
     <button aria-label={`${text} here. Show them`} className="block cursor-pointer" onClick={onClick} type="button">
@@ -126,7 +132,7 @@ function GroupPin({ entries, onClick }: { entries: ShopEntry[]; onClick: () => v
 
 function HomePin() {
   return (
-    <div aria-label="Your delivery address" className="flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-accent-500 text-white shadow-lg" role="img">
+    <div aria-label="Your delivery address" className="pointer-events-none flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-accent-500 text-white shadow-lg" role="img">
       <svg aria-hidden="true" className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
         <path d="M12 3 2.5 11h2.8v9h5V14h3.4v6h5v-9h2.8L12 3Z" />
       </svg>
@@ -216,7 +222,11 @@ export const ShopMap = memo(function ShopMap({
   // Chosen in the list, or by a link: bring it into view.
   useEffect(() => {
     const point = selectedId ? points.find(({ id }) => id === selectedId) : null
-    if (map && point) map.panTo({ lat: point.lat, lng: point.lng })
+    if (!map || !point) return
+    // On a phone the shop's card covers the lower half, so its pin goes above the middle.
+    const lift = window.matchMedia('(min-width: 1024px)').matches ? 0 : 100
+    const degreesPerPixel = (360 / (256 * 2 ** (map.getZoom() ?? ADDRESS_ZOOM))) * Math.cos((point.lat * Math.PI) / 180)
+    map.panTo({ lat: point.lat - lift * degreesPerPixel, lng: point.lng })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, selectedId])
 
@@ -253,7 +263,8 @@ export const ShopMap = memo(function ShopMap({
   }
 
   return (
-    <div className="relative h-full w-full">
+    // Isolated: a pin's z-index must not lift it over the shop card.
+    <div className="relative isolate h-full w-full">
       <GoogleMap
         mapContainerStyle={MAP_CONTAINER_STYLE}
         onLoad={(loaded) => {
@@ -266,7 +277,7 @@ export const ShopMap = memo(function ShopMap({
         options={MAP_OPTIONS}
       >
         {homePoint ? (
-          <OverlayViewF getPixelPositionOffset={centreOffset} mapPaneName={OVERLAY_MOUSE_TARGET} position={homePoint} zIndex={1}>
+          <OverlayViewF getPixelPositionOffset={centreOffset} mapPaneName={OVERLAY_MOUSE_TARGET} position={homePoint} zIndex={15}>
             <HomePin />
           </OverlayViewF>
         ) : null}
@@ -299,7 +310,7 @@ export const ShopMap = memo(function ShopMap({
 
       {homePoint ? (
         <button
-          className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-full border border-ink-100 bg-white px-4 py-2 text-xs font-bold text-ink-800 shadow-md transition hover:bg-nearkart-50 hover:text-nearkart-700"
+          className="absolute left-3 top-3 z-40 inline-flex items-center gap-2 rounded-full border border-ink-100 bg-white px-4 py-2 text-xs font-bold text-ink-800 shadow-md transition hover:bg-nearkart-50 hover:text-nearkart-700"
           onClick={backToAddress}
           type="button"
         >

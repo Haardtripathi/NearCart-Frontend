@@ -124,7 +124,7 @@ export function ShopMapView({
   const far = firstFar === -1 ? [] : entries.slice(firstFar)
 
   return (
-    <div className="-mx-6 h-[calc(100dvh-19rem)] min-h-[26rem] sm:-mx-8 lg:mx-0 lg:grid lg:h-[calc(100dvh-15rem)] lg:min-h-[32rem] lg:grid-cols-[22rem_1fr] lg:gap-4 xl:grid-cols-[25rem_1fr]">
+    <div className="-mx-6 h-[calc(100dvh-26rem)] min-h-[26rem] sm:-mx-8 lg:mx-0 lg:grid lg:h-[calc(100dvh-23rem)] lg:min-h-[32rem] lg:grid-cols-[22rem_1fr] lg:gap-4 xl:grid-cols-[25rem_1fr]">
       <div className="hidden overflow-y-auto pr-1 [scrollbar-width:thin] lg:block" data-shop-rows>
         {isLoading
           ? Array.from({ length: 5 }, (_, index) => (
