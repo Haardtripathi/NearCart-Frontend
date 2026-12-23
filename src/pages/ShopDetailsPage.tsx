@@ -315,7 +315,7 @@ export function ShopDetailsPage() {
         title={shop ? shop.name : 'Catalog'}
         description={
           shop
-            ? `Browse and order fresh local groceries from ${shop.name}.`
+            ? `${canDeliver ? 'Browse and order' : 'Browse'} fresh local groceries from ${shop.name}.`
             : 'Loading live shop catalog...'
         }
       />
@@ -545,7 +545,9 @@ export function ShopDetailsPage() {
 
               <div className="space-y-6 p-8">
                 <p className="text-sm leading-relaxed text-ink-500">
-                  {cartCount > 0 && shop
+                  {!canDeliver
+                    ? 'This shop can’t deliver to your address, so nothing can be added.'
+                    : cartCount > 0 && shop
                     ? `You're ordering from ${shop.name}. Items are revalidated at checkout.`
                     : 'Add fresh groceries from this catalog to see your order subtotal here.'}
                 </p>
