@@ -21,7 +21,7 @@ import { formatCurrency } from '@/utils/formatCurrency'
 import { packSizeLabel } from '@/utils/packSize'
 import { appendUniqueBy } from '@/utils/pagedList'
 import { getShopOpenLabel, getShopOpenMessage, isShopTakingOrders } from '@/utils/shopAvailability'
-import { canDeliverHere, getShownEta } from '@/utils/shopFilters'
+import { canDeliverHere, getShownEta, getShownFee } from '@/utils/shopFilters'
 
 type CatalogSort =
   | 'featured'
@@ -287,6 +287,7 @@ export function ShopDetailsPage() {
   const blockedLabel = shop ? (canDeliver ? getShopOpenLabel(shop) : getNoDeliveryLabel(shop)) : undefined
   const todayStatusMessage = shop && canDeliver ? getShopOpenMessage(shop) : null
   const eta = shop ? getShownEta(shop) : null
+  const fee = shop ? getShownFee(shop) : null
 
   return (
     <div className="space-y-12">
@@ -620,12 +621,11 @@ export function ShopDetailsPage() {
                       <span className="font-bold text-ink-700">{canOrder ? 'Set your address to see it' : blockedLabel}</span>
                     )}
                   </div>
-                  {canDeliver && shop.deliveryFee != null ? (
+                  {fee != null ? (
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-ink-400">Delivery fare</span>
                       <span className="font-bold text-ink-700">
-                        ₹{shop.deliveryFee}
-                        {shop.distanceKm != null ? ` · ${shop.distanceKm} km` : ''}
+                        ₹{fee} · {shop.distanceKm} km
                       </span>
                     </div>
                   ) : null}

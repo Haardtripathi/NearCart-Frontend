@@ -152,7 +152,8 @@ export function ShopMapView({
           onUnavailable={onUnavailable}
           selectedId={selected?.shop.id ?? null}
         />
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-center lg:inset-x-auto lg:left-3 lg:w-96">
+        {/* Above Google's logo and credits, which must stay visible. */}
+        <div className="pointer-events-none absolute inset-x-3 bottom-7 z-10 flex justify-center lg:inset-x-auto lg:left-3 lg:w-96">
           <div className="pointer-events-auto w-full max-w-md">
             {selected ? (
               <SelectedShopCard entry={selected} onClose={() => onSelect('')} />

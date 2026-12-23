@@ -78,6 +78,11 @@ export function getShownEta(shop: PublicShopSummary) {
   return canDeliverHere(shop) && isShopTakingOrders(shop) ? (shop.etaRange ?? null) : null
 }
 
+/** The delivery fee depends on the distance: without an address there is none to show. */
+export function getShownFee(shop: PublicShopSummary): number | null {
+  return canDeliverHere(shop) && shop.distanceKm != null ? shop.deliveryFee : null
+}
+
 export interface ActiveFilter {
   param: FilterParam
   label: string
@@ -107,7 +112,7 @@ export function getActiveFilters(filters: ShopFilters, favouriteIds: string[]): 
     fee != null && {
       param: 'fee',
       label: CHOICE_LABELS.fee(fee),
-      test: (shop) => shop.deliveryFee != null && shop.deliveryFee <= fee,
+      test: (shop) => (getShownFee(shop) ?? Infinity) <= fee,
     },
     minOrder != null && {
       param: 'min',
@@ -137,7 +142,7 @@ export function sortShops<T extends { shop: PublicShopSummary }>(entries: T[], s
       return eta ? eta.minMinutes + eta.maxMinutes : Infinity
     }
     if (sort === 'rating') return -(shop.averageRating ?? 0)
-    if (sort === 'fee') return shop.deliveryFee ?? Infinity
+    if (sort === 'fee') return getShownFee(shop) ?? Infinity
     return 0
   }
   const compare = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1)

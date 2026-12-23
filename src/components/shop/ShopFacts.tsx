@@ -1,6 +1,6 @@
 import type { PublicShopSummary } from '@/types/api'
 import { formatEtaRange, getNoDeliveryLabel } from '@/utils/deliveryEta'
-import { canDeliverHere, getShownEta } from '@/utils/shopFilters'
+import { canDeliverHere, getShownEta, getShownFee } from '@/utils/shopFilters'
 import { getShopOpenLabel, isShopTakingOrders } from '@/utils/shopAvailability'
 
 /** "★ 4.5 (12)", or "New" while nobody has reviewed the shop. */
@@ -35,9 +35,10 @@ export function ShopState({ shop }: { shop: PublicShopSummary }) {
 /** "25–35 min · ₹28 delivery · 1 km", leaving out whatever isn't known. */
 export function ShopDeliveryLine({ shop }: { shop: PublicShopSummary }) {
   const eta = getShownEta(shop)
+  const fee = getShownFee(shop)
   const facts = [
     eta ? formatEtaRange(eta) : null,
-    canDeliverHere(shop) && shop.deliveryFee != null ? `₹${shop.deliveryFee} delivery` : null,
+    fee != null ? `₹${fee} delivery` : null,
     shop.distanceKm != null ? `${shop.distanceKm} km` : null,
   ].filter(Boolean)
 

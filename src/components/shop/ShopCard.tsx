@@ -9,7 +9,7 @@ import type { PublicShopSummary } from '@/types/api'
 import { getCategoryIcon } from '@/utils/categoryIcons'
 import { formatEtaRange, getEtaTone, getNoDeliveryLabel } from '@/utils/deliveryEta'
 import { getShopOpenLabel, getShopOpenMessage, getTodayStatusTone, isShopTakingOrders } from '@/utils/shopAvailability'
-import { canDeliverHere, getShownEta } from '@/utils/shopFilters'
+import { canDeliverHere, getShownEta, getShownFee } from '@/utils/shopFilters'
 
 interface ShopCardProps {
   shop: PublicShopSummary
@@ -20,9 +20,10 @@ export function ShopCard({ shop }: ShopCardProps) {
   const isOpenToday = canDeliver && isShopTakingOrders(shop)
   const todayStatusMessage = canDeliver ? getShopOpenMessage(shop) : null
   const eta = getShownEta(shop)
+  const fee = getShownFee(shop)
   const distanceAndFee = [
     shop.distanceKm != null ? `${shop.distanceKm} km` : null,
-    canDeliver && shop.deliveryFee != null ? `₹${shop.deliveryFee} delivery` : null,
+    fee != null ? `₹${fee} delivery` : null,
   ].filter(Boolean).join(' · ')
   const prefersReducedMotion = useReducedMotion()
 

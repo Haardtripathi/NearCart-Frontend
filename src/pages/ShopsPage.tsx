@@ -32,7 +32,10 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 
 function Notice({ children, onRetry }: { children: string; onRetry?: () => void }) {
   return (
-    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent-100 bg-accent-50/60 p-4 text-sm text-accent-700" role="alert">
+    <section
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm ${onRetry ? 'border-accent-100 bg-accent-50/60 text-accent-700' : 'border-ink-200 bg-white text-ink-700'}`}
+      role="alert"
+    >
       <span>{children}</span>
       {onRetry ? (
         <button className="rounded-xl bg-white px-4 py-2 text-xs font-bold text-accent-700 ring-1 ring-accent-200" onClick={onRetry} type="button">
