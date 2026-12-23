@@ -8,6 +8,7 @@ const NO_IDS: string[] = []
 /** The signed-in customer's favourite shops; `canFavorite` is false for guests and shop owners. */
 export function useFavoriteShops() {
   const user = useAuthStore((state) => state.user)
+  const isSignedIn = useAuthStore((state) => state.isAuthenticated)
   const isReady = useAuthStore((state) => state.isAuthenticated && state.hasRestoredSession)
   const customerId = isReady && user?.role === 'CUSTOMER' ? user.id : null
   const ownerId = useFavoriteStore((state) => state.userId)
@@ -21,5 +22,10 @@ export function useFavoriteShops() {
 
   const isMine = customerId != null && ownerId === customerId
 
-  return { canFavorite: customerId != null, shopIds: isMine ? shopIds : NO_IDS, hasLoaded: isMine && hasLoaded }
+  return {
+    canFavorite: customerId != null,
+    shopIds: isMine ? shopIds : NO_IDS,
+    // Also while the session is being restored after a refresh; not after a failed load.
+    isLoading: isReady ? isMine && !hasLoaded : isSignedIn,
+  }
 }

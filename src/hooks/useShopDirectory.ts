@@ -49,6 +49,24 @@ function writeCache(key: string, value: unknown) {
   if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value!)
 }
 
+// Answers still on their way, so asking twice for the same thing sends one request.
+const pending = new Map<string, Promise<unknown>>()
+
+function loadOnce<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const running = pending.get(key) as Promise<T> | undefined
+  if (running) return running
+
+  const request = load()
+    .then((value) => {
+      writeCache(key, value)
+      return value
+    })
+    .finally(() => pending.delete(key))
+  pending.set(key, request)
+
+  return request
+}
+
 async function loadAllShops(query: ShopGeoQuery): Promise<ShopList> {
   const shops: PublicShopSummary[] = []
 
@@ -71,11 +89,8 @@ function useLoaded<T>(key: string | null, load: () => Promise<T>, errorMessage: 
     if (!key) return
     let isCurrent = true
     // Also kept in state on a cache hit, so the list stays when the cached copy runs out.
-    const hit = readCache<T>(key)
-
-    Promise.resolve(hit ?? load())
+    Promise.resolve(readCache<T>(key) ?? loadOnce(key, load))
       .then((value) => {
-        if (!hit) writeCache(key, value)
         if (isCurrent) setState({ key, value, error: null })
       })
       .catch((error) => {

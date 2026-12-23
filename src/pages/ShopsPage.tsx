@@ -130,7 +130,7 @@ export function ShopsPage() {
   const wantsMap = searchParams.get('view') === 'map'
   const { city } = useCustomerCity()
   const { coordinates, isLocating, entries, shops, products } = useShopDirectory(search)
-  const { canFavorite, shopIds: favouriteIds } = useFavoriteShops()
+  const { canFavorite, shopIds: favouriteIds, isLoading: isLoadingFavourites } = useFavoriteShops()
   const [isMapUnavailable, setIsMapUnavailable] = useState(!GOOGLE_MAPS_API_KEY)
   const [isPickerOpen, setIsPickerOpen] = useState(false)
   // The search whose products are all shown; a new search starts short again.
@@ -181,7 +181,10 @@ export function ShopsPage() {
   // Products come from the shops' own systems and can be slower: the list doesn't wait for them,
   // unless there is nothing else to show. The map does, because the prices are on its pins.
   const isLoading =
-    isLocating || shops.isLoading || (products.isLoading && (isMap || visible.length === 0))
+    isLocating ||
+    shops.isLoading ||
+    (filters.favourites && isLoadingFavourites) ||
+    (products.isLoading && (isMap || visible.length === 0))
   const deliveringTotal = entries.filter(({ shop }) => canDeliverHere(shop)).length
   const delivering = visible.filter(({ shop }) => canDeliverHere(shop))
   const farCount = visible.length - delivering.length
