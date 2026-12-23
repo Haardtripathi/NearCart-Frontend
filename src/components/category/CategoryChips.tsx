@@ -9,6 +9,8 @@ import { getCategoryIcon } from '@/utils/categoryIcons'
 interface CategoryChipsProps {
   activeCategory?: string
   onSelect?: (category: string) => void
+  // Categories the page already knows, so this strip doesn't load them again.
+  items?: PublicShopCategorySummary[]
   className?: string
 }
 
@@ -17,10 +19,12 @@ interface CategoryChipsProps {
  * `/shops?category=...` by default; pass `onSelect` to override (e.g. `ShopsPage` uses it to
  * update its own filter state in place instead of a fresh navigation).
  */
-export function CategoryChips({ activeCategory, onSelect, className = '' }: CategoryChipsProps) {
+export function CategoryChips({ activeCategory, onSelect, items, className = '' }: CategoryChipsProps) {
   const navigate = useNavigate()
-  const [categories, setCategories] = useState<PublicShopCategorySummary[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [loadedCategories, setCategories] = useState<PublicShopCategorySummary[]>([])
+  const categories = items ?? loadedCategories
+  const hasItems = items != null
+  const [isLoading, setIsLoading] = useState(!hasItems)
   // Only shop types that have a shop delivering to the customer, so a chip never leads to an
   // empty "No shops found" list.
   const { coordinates, isLocating } = useDeliveryCoordinates()
@@ -30,7 +34,7 @@ export function CategoryChips({ activeCategory, onSelect, className = '' }: Cate
   useEffect(() => {
     // Wait for the device location to settle, so a GPS-only customer gets one scoped request
     // instead of an unscoped one followed by a scoped one seconds later.
-    if (isLocating) {
+    if (isLocating || hasItems) {
       return
     }
 
@@ -59,7 +63,7 @@ export function CategoryChips({ activeCategory, onSelect, className = '' }: Cate
     return () => {
       isMounted = false
     }
-  }, [isLocating, latitude, longitude])
+  }, [hasItems, isLocating, latitude, longitude])
 
   function handleSelect(category: string) {
     if (onSelect) {

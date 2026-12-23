@@ -62,7 +62,7 @@ export function HomePage() {
       return
     }
 
-    navigate(`/search?q=${encodeURIComponent(trimmed)}`)
+    navigate(`/shops?search=${encodeURIComponent(trimmed)}`)
   }
 
   const highlightCards = [
@@ -156,9 +156,14 @@ export function HomePage() {
       <section className="space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl font-bold text-ink-900 sm:text-3xl">Shops near you</h2>
-          <Link className="text-sm font-bold text-nearkart-600 hover:underline" to="/shops">
-            See all shops
-          </Link>
+          <div className="flex gap-5 text-sm font-bold text-nearkart-600">
+            <Link className="hover:underline" to="/shops?view=map">
+              Map
+            </Link>
+            <Link className="hover:underline" to="/shops">
+              See all shops
+            </Link>
+          </div>
         </div>
 
         {isLoadingShops ? (

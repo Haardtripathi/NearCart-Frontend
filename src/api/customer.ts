@@ -94,3 +94,15 @@ export async function getCustomerLoyalty() {
 
   return data
 }
+
+export async function getFavoriteShopIds() {
+  const { data } = await httpClient.get<{ item: { shopIds: string[] } }>('/customer/favorites/shops/ids')
+
+  return data.item.shopIds
+}
+
+export async function setFavoriteShop(shopId: string, isFavorite: boolean) {
+  const url = `/customer/favorites/shops/${shopId}`
+
+  await (isFavorite ? httpClient.post(url) : httpClient.delete(url))
+}

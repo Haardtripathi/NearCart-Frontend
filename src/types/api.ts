@@ -51,6 +51,12 @@ export interface ProductTranslationMap {
   }
 }
 
+/** Expected delivery time, in steps of 5 minutes. */
+export interface EtaRange {
+  minMinutes: number
+  maxMinutes: number
+}
+
 export interface PublicShopSummary {
   id: string
   name: string
@@ -62,7 +68,8 @@ export interface PublicShopSummary {
   logoImageUrl: string | null
   estimatedDeliveryMinutes: number | null
   minimumOrderAmount: number
-  deliveryFee: number
+  /** Null for a shop that is too far to deliver. */
+  deliveryFee: number | null
   deliveryEnabled: boolean
   /** Inside opening hours right now; null when the shop has none set. */
   isOpenNow: boolean | null
@@ -72,9 +79,12 @@ export interface PublicShopSummary {
    * Live, computed ETA in minutes (queue + weather, plus distance when the
    * caller passed `lat`/`lng`). List responses (`GET /public/shops`) use a
    * cheaper "fast" estimate; detail/catalog responses use a fuller "full"
-   * one. Always present (not optional) — the backend always attaches it.
+   * one. Null only for a shop that is too far to deliver. Screens show `etaRange` instead.
    */
-  liveEstimatedDeliveryMinutes: number
+  liveEstimatedDeliveryMinutes: number | null
+  /** The delivery time to show. Null when it isn't known (no location, or too far to deliver);
+   *  missing on trending products, which carry a lighter shop. */
+  etaRange?: EtaRange | null
   /** Today's confirmed open/closed state — see `ShopTodayStatus`. */
   todayStatus: ShopTodayStatus
   /** Only meaningful when `todayStatus === 'CLOSED'`, e.g. "Holiday". */
@@ -85,6 +95,14 @@ export interface PublicShopSummary {
    * on an anonymous/no-location request rather than `null`, since there's nothing to compute.
    */
   distanceKm?: number
+  latitude?: number | null
+  longitude?: number | null
+  /** `null` until the shop has at least one review. */
+  averageRating?: number | null
+  reviewCount?: number
+  /** False = close by, but it can't deliver to the chosen address. Missing when the location is
+   *  unknown, and on search results, which only cover shops that deliver. */
+  deliversToYou?: boolean
 }
 
 export interface PublicShopDetail extends PublicShopSummary {
@@ -178,6 +196,8 @@ export interface PublicShopListResponse {
     total: number
     // Every shop matching the query; `total` is only this page.
     matched?: number
+    // The ones among `matched` that deliver to the customer (only with `includeNearby`).
+    matchedDelivering?: number
   }
 }
 

@@ -1,26 +1,20 @@
 import type { StatusPillProps } from '@/components/StatusPill'
+import type { EtaRange, PublicShopSummary } from '@/types/api'
 
-/**
- * Shared formatting for the live `liveEstimatedDeliveryMinutes` value returned by the backend
- * (`GET /public/shops`, `GET /public/shops/:shopIdOrSlug`, `.../catalog`). Used to render a
- * consistent "~35 min" badge on both the shop list and shop detail pages.
- */
-export function formatLiveEta(minutes: number): string {
-  return `~${Math.round(minutes)} min`
+export function formatEtaRange(range: EtaRange): string {
+  return `${range.minMinutes}–${range.maxMinutes} min`
 }
 
-/**
- * Tiered tone so the badge gives a glanceable speed signal, reusing the same success/warning/
- * danger tones `StatusPill` already uses for stock-status badges elsewhere in the app.
- */
-export function getLiveEtaTone(minutes: number): StatusPillProps['tone'] {
-  if (minutes <= 30) {
+/** Tiered tone so the badge gives a glanceable speed signal, in StatusPill's own colours. */
+export function getEtaTone(range: EtaRange): StatusPillProps['tone'] {
+  if (range.maxMinutes <= 40) {
     return 'success'
   }
 
-  if (minutes <= 60) {
-    return 'warning'
-  }
+  return range.maxMinutes <= 75 ? 'warning' : 'danger'
+}
 
-  return 'danger'
+/** Why a shop can't deliver to the chosen address. */
+export function getNoDeliveryLabel(shop: Pick<PublicShopSummary, 'deliveryEnabled'>): string {
+  return shop.deliveryEnabled ? 'Too far to deliver' : "Doesn't deliver"
 }

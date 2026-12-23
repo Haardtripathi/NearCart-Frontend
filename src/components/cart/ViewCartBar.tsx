@@ -8,7 +8,7 @@ export function ViewCartBar() {
   const { pathname } = useLocation()
   const count = useCartStore((state) => state.getCartCount())
   const subtotal = useShopCarts().reduce((sum, cart) => sum + getShopCartSubtotal(cart), 0)
-  const isBrowsing = pathname === '/' || pathname === '/search' || pathname.startsWith('/shops')
+  const isBrowsing = pathname === '/' || pathname.startsWith('/shops')
 
   if (count === 0 || !isBrowsing) return null
 

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
 import { AuthBootstrap } from '@/routes/AuthBootstrap'
 import { GuestRoute } from '@/routes/GuestRoute'
@@ -14,7 +14,6 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { OrderDetailsPage } from '@/pages/OrderDetailsPage'
 import { OrderSuccessPage } from '@/pages/OrderSuccessPage'
 import { OrdersPage } from '@/pages/OrdersPage'
-import { SearchPage } from '@/pages/SearchPage'
 import { ShopDetailsPage } from '@/pages/ShopDetailsPage'
 import { ShopsPage } from '@/pages/ShopsPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
@@ -53,6 +52,14 @@ function ScrollToTop() {
   return null
 }
 
+/** Old search links: shops and products are found together on the shops page now. */
+function SearchRedirect() {
+  const [params] = useSearchParams()
+  const query = params.get('q')
+
+  return <Navigate replace to={query ? `/shops?search=${encodeURIComponent(query)}` : '/shops'} />
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
@@ -63,7 +70,7 @@ export function AppRouter() {
           <Route index element={<HomePage />} />
           <Route path="shops" element={<ShopsPage />} />
           <Route path="shops/:shopId" element={<ShopDetailsPage />} />
-          <Route path="search" element={<SearchPage />} />
+          <Route path="search" element={<SearchRedirect />} />
           <Route path="cart" element={<CartPage />} />
           <Route element={<ProtectedRoute />}>
             <Route path="verify-email" element={<VerifyEmailPage />} />

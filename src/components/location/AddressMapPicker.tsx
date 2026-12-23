@@ -9,6 +9,7 @@ import {
 } from '@/api/location'
 import type { AddressPrediction, GeocodeResult } from '@/types/location'
 import { getApiErrorMessage } from '@/utils/api'
+import { GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_LOADER_OPTIONS } from '@/utils/googleMaps'
 
 const DEFAULT_CENTER = { lat: 20.5937, lng: 78.9629 } // India, used until a location is picked
 const DEFAULT_ZOOM = 5
@@ -42,11 +43,8 @@ export const AddressMapPicker = memo(function AddressMapPicker({
   longitude,
   onLocationChange,
 }: AddressMapPickerProps) {
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY
-  const { isLoaded: isMapScriptLoaded, loadError: mapScriptError } = useJsApiLoader({
-    id: 'nearkart-google-maps',
-    googleMapsApiKey: apiKey || '',
-  })
+  const apiKey = GOOGLE_MAPS_API_KEY
+  const { isLoaded: isMapScriptLoaded, loadError: mapScriptError } = useJsApiLoader(GOOGLE_MAPS_LOADER_OPTIONS)
 
   // `useJsApiLoader`'s `loadError` only fires when the Maps JS *script itself* fails to fetch —
   // it does NOT fire for key-level auth failures (ApiTargetBlockedMapError,

@@ -2,53 +2,60 @@ import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 
 import { StatusPill } from '@/components/StatusPill'
+import { FavoriteButton } from '@/components/shop/FavoriteButton'
+import { ShopRating } from '@/components/shop/ShopFacts'
 import { ShopImage } from '@/components/shop/ShopImage'
 import type { PublicShopSummary } from '@/types/api'
 import { getCategoryIcon } from '@/utils/categoryIcons'
-import { formatLiveEta, getLiveEtaTone } from '@/utils/deliveryEta'
+import { formatEtaRange, getEtaTone, getNoDeliveryLabel } from '@/utils/deliveryEta'
 import { getShopOpenLabel, getShopOpenMessage, getTodayStatusTone, isShopTakingOrders } from '@/utils/shopAvailability'
+import { canDeliverHere, getShownEta } from '@/utils/shopFilters'
 
 interface ShopCardProps {
   shop: PublicShopSummary
 }
 
 export function ShopCard({ shop }: ShopCardProps) {
-  const isOpenToday = isShopTakingOrders(shop)
-  const todayStatusMessage = getShopOpenMessage(shop)
+  const canDeliver = canDeliverHere(shop)
+  const isOpenToday = canDeliver && isShopTakingOrders(shop)
+  const todayStatusMessage = canDeliver ? getShopOpenMessage(shop) : null
+  const eta = getShownEta(shop)
+  const distanceAndFee = [
+    shop.distanceKm != null ? `${shop.distanceKm} km` : null,
+    canDeliver && shop.deliveryFee != null ? `₹${shop.deliveryFee} delivery` : null,
+  ].filter(Boolean).join(' · ')
   const prefersReducedMotion = useReducedMotion()
 
   return (
     <motion.article
-      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-[var(--shadow-card)] ${isOpenToday ? '' : 'opacity-80'}`}
+      className={`group relative flex h-full flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-[var(--shadow-card)] ${isOpenToday ? '' : 'opacity-80'}`}
       transition={{ type: 'spring', stiffness: 300, damping: 24 }}
       whileHover={isOpenToday && !prefersReducedMotion ? { y: -6, boxShadow: '0 18px 40px -18px rgba(28, 20, 10, 0.28)' } : undefined}
     >
       <div className="relative h-36 w-full">
         <ShopImage
           category={shop.category}
-          className="h-full w-full"
+          className={`h-full w-full ${canDeliver ? '' : 'grayscale'}`}
           iconClassName="text-5xl"
           logoImageUrl={shop.logoImageUrl}
           name={shop.name}
         />
-        <div className="absolute right-3 top-3">
-          {isOpenToday ? (
-            <StatusPill
-              label={formatLiveEta(shop.liveEstimatedDeliveryMinutes)}
-              tone={getLiveEtaTone(shop.liveEstimatedDeliveryMinutes)}
-            />
+        <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
+          {!canDeliver ? (
+            <StatusPill label={getNoDeliveryLabel(shop)} />
+          ) : isOpenToday ? (
+            <StatusPill label={eta ? formatEtaRange(eta) : getShopOpenLabel(shop)} tone={eta ? getEtaTone(eta) : 'success'} />
           ) : (
             <StatusPill
               label={getShopOpenLabel(shop)}
               tone={shop.isOpenNow === false && shop.todayStatus === 'OPEN' ? 'warning' : getTodayStatusTone(shop.todayStatus)}
             />
           )}
+          <FavoriteButton shopId={shop.id} shopName={shop.name} />
         </div>
-        {shop.deliveryFee != null ? (
-          <div className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-ink-900/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-            {shop.distanceKm != null ? <span>{shop.distanceKm} km</span> : null}
-            {shop.distanceKm != null ? <span aria-hidden="true">·</span> : null}
-            <span>₹{shop.deliveryFee} delivery</span>
+        {distanceAndFee ? (
+          <div className="absolute bottom-3 left-3 rounded-full bg-ink-900/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+            {distanceAndFee}
           </div>
         ) : null}
       </div>
@@ -81,10 +88,8 @@ export function ShopCard({ shop }: ShopCardProps) {
 
         <div className="grid grid-cols-2 gap-3 rounded-2xl bg-ink-50/50 p-4">
           <div className="space-y-1">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Live ETA</p>
-            <p className="text-sm font-bold text-ink-900">
-              {formatLiveEta(shop.liveEstimatedDeliveryMinutes)}
-            </p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Rating</p>
+            <ShopRating shop={shop} />
           </div>
           <div className="space-y-1">
             <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Min. Order</p>

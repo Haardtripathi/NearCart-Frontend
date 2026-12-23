@@ -6,6 +6,7 @@ import { getShopCatalog } from '@/api/shops'
 import { PageHeader } from '@/components/PageHeader'
 import { StarRating } from '@/components/StarRating'
 import { StatusPill } from '@/components/StatusPill'
+import { FavoriteButton } from '@/components/shop/FavoriteButton'
 import { ProductCard } from '@/components/shop/ProductCard'
 import { ShopImage } from '@/components/shop/ShopImage'
 import { ShopReviewsSection } from '@/components/shop/ShopReviewsSection'
@@ -15,11 +16,12 @@ import { useDeliveryCoordinates } from '@/hooks/useDeliveryCoordinates'
 import { getShopCartSubtotal, useCartStore, useShopCart, useShopCarts } from '@/store/cartStore'
 import type { PublicCatalogProduct, PublicCatalogVariant, PublicShopDetail } from '@/types/api'
 import type { CartItem } from '@/types/cart'
-import { formatLiveEta, getLiveEtaTone } from '@/utils/deliveryEta'
+import { formatEtaRange, getEtaTone, getNoDeliveryLabel } from '@/utils/deliveryEta'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { packSizeLabel } from '@/utils/packSize'
 import { appendUniqueBy } from '@/utils/pagedList'
 import { getShopOpenLabel, getShopOpenMessage, isShopTakingOrders } from '@/utils/shopAvailability'
+import { canDeliverHere, getShownEta } from '@/utils/shopFilters'
 
 type CatalogSort =
   | 'featured'
@@ -262,7 +264,7 @@ export function ShopDetailsPage() {
   }
 
   function handleAddToCart(product: PublicCatalogProduct) {
-    if (!shop || !isShopTakingOrders(shop)) {
+    if (!shop || !canOrder) {
       return
     }
 
@@ -270,7 +272,7 @@ export function ShopDetailsPage() {
   }
 
   function handleAddVariant(product: PublicCatalogProduct, variant: PublicCatalogVariant) {
-    if (!shop || !isShopTakingOrders(shop)) {
+    if (!shop || !canOrder) {
       return
     }
 
@@ -279,8 +281,12 @@ export function ShopDetailsPage() {
 
   const cartCount = items.reduce((total, item) => total + item.quantity, 0)
   const cartSubtotal = getShopCartSubtotal(shopCart)
-  const isShopOpenToday = shop ? isShopTakingOrders(shop) : true
-  const todayStatusMessage = shop ? getShopOpenMessage(shop) : null
+  // A shop opened from the grey "Too far to deliver" pins can be browsed, not ordered from.
+  const canDeliver = shop ? canDeliverHere(shop) : true
+  const canOrder = shop ? canDeliver && isShopTakingOrders(shop) : true
+  const blockedLabel = shop ? (canDeliver ? getShopOpenLabel(shop) : getNoDeliveryLabel(shop)) : undefined
+  const todayStatusMessage = shop && canDeliver ? getShopOpenMessage(shop) : null
+  const eta = shop ? getShownEta(shop) : null
 
   return (
     <div className="space-y-12">
@@ -329,7 +335,23 @@ export function ShopDetailsPage() {
           ) : (
             <span className="text-sm text-ink-400">No reviews yet</span>
           )}
+          <FavoriteButton shopId={shop.id} shopName={shop.name} />
         </div>
+      ) : null}
+
+      {shop && !canDeliver ? (
+        <section className="rounded-[1.75rem] border border-ink-200 bg-ink-100/70 p-6 text-sm text-ink-700">
+          <p className="font-semibold text-ink-900">
+            {getNoDeliveryLabel(shop)}
+            {shop.distanceKm != null ? ` · ${shop.distanceKm} km away` : ''}
+          </p>
+          <p className="mt-1">
+            You can look around, but this shop can’t deliver to your address.{' '}
+            <Link className="font-bold text-nearkart-700 underline underline-offset-4" to="/shops">
+              See shops that deliver to you
+            </Link>
+          </p>
+        </section>
       ) : null}
 
       {todayStatusMessage ? (
@@ -360,7 +382,7 @@ export function ShopDetailsPage() {
         <div className="space-y-10">
           {shop ? (
             <div className="space-y-6">
-              <AddPhotoItem shopId={shop.id} shopName={shop.name} />
+              {canDeliver ? <AddPhotoItem shopId={shop.id} shopName={shop.name} /> : null}
               {/* Filter Bar */}
               <div className="flex flex-wrap items-center gap-3 rounded-[2rem] border border-ink-100 bg-white p-2 shadow-sm">
                 <input
@@ -456,8 +478,8 @@ export function ShopDetailsPage() {
                       onUpdateVariantQty={(variant, quantity) =>
                         updateQty(`${product.id}:${variant.id}`, quantity)
                       }
-                      orderingDisabled={!isShopOpenToday}
-                      orderingDisabledLabel={shop ? getShopOpenLabel(shop) : undefined}
+                      orderingDisabled={!canOrder}
+                      orderingDisabledLabel={blockedLabel}
                       product={product}
                       quantityInCart={defaultCartItem?.quantity ?? 0}
                       variantQuantities={variantQuantities}
@@ -542,7 +564,7 @@ export function ShopDetailsPage() {
                 )}
 
                 <div className="flex flex-col gap-3">
-                  {isShopOpenToday ? (
+                  {canOrder ? (
                     <Link
                       className="flex h-12 items-center justify-center rounded-xl bg-nearkart-600 text-sm font-bold text-white shadow-md shadow-nearkart-600/20 transition hover:bg-nearkart-700 active:scale-95"
                       to="/cart"
@@ -555,7 +577,7 @@ export function ShopDetailsPage() {
                       disabled
                       type="button"
                     >
-                      {shop ? getShopOpenLabel(shop) : 'Unavailable'}
+                      {blockedLabel ?? 'Unavailable'}
                     </button>
                   )}
                   <Link
@@ -589,13 +611,14 @@ export function ShopDetailsPage() {
                     <span className="font-bold text-ink-700">₹{shop.minimumOrderAmount}</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-ink-400">Live ETA</span>
-                    <StatusPill
-                      label={formatLiveEta(shop.liveEstimatedDeliveryMinutes)}
-                      tone={getLiveEtaTone(shop.liveEstimatedDeliveryMinutes)}
-                    />
+                    <span className="text-ink-400">Delivery time</span>
+                    {eta ? (
+                      <StatusPill label={formatEtaRange(eta)} tone={getEtaTone(eta)} />
+                    ) : (
+                      <span className="font-bold text-ink-700">{canOrder ? 'Set your address to see it' : blockedLabel}</span>
+                    )}
                   </div>
-                  {shop.deliveryFee != null ? (
+                  {canDeliver && shop.deliveryFee != null ? (
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-ink-400">Delivery fare</span>
                       <span className="font-bold text-ink-700">

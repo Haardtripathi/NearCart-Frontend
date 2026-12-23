@@ -34,6 +34,8 @@ export interface ShopGeoQuery {
   city?: string
   page?: number
   limit?: number
+  // With lat/lng: also return shops close by that can't deliver here (`deliversToYou: false`).
+  includeNearby?: 1
 }
 
 // `lat`/`lng` scope search/trending/categories to shops that can deliver to the customer — the

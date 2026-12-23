@@ -279,6 +279,21 @@ export function MainLayout() {
           <p className="mt-6 border-t border-ink-50 pt-6 text-xs font-medium text-ink-400">
             © 2026 NearKart Commerce. All rights reserved.
           </p>
+          <p className="mt-2 text-xs text-ink-500">
+            Some product data and photos:{' '}
+            <a className="underline underline-offset-2 hover:text-nearkart-700" href="https://world.openfoodfacts.org" rel="noreferrer" target="_blank">
+              Open Food Facts
+            </a>{' '}
+            contributors (
+            <a className="underline underline-offset-2 hover:text-nearkart-700" href="https://opendatacommons.org/licenses/odbl/1-0/" rel="noreferrer" target="_blank">
+              ODbL
+            </a>
+            ,{' '}
+            <a className="underline underline-offset-2 hover:text-nearkart-700" href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noreferrer" target="_blank">
+              CC BY-SA
+            </a>
+            )
+          </p>
         </div>
       </footer>
     </div>
