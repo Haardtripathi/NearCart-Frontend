@@ -189,6 +189,8 @@ export interface Order {
    *  DELIVERED event/poll. Null for orders delivered before this field existed, or when the
    *  driver didn't capture a photo. */
   deliveryProofPhotoUrl: string | null
+  /** All delivery photos; the one above is the first. */
+  deliveryProofPhotoUrls?: string[]
   /** Coupon applied at checkout, if any — backend already resolves/validates this at order-creation time. */
   couponCode: string | null
   discountAmount: number

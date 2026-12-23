@@ -305,6 +305,11 @@ function OrderDetails({ orderId }: { orderId: string }) {
   }
 
   const driverStatus = order ? describeDriverStatus(order) : null
+  const deliveryPhotos = order?.deliveryProofPhotoUrls?.length
+    ? order.deliveryProofPhotoUrls
+    : order?.deliveryProofPhotoUrl
+      ? [order.deliveryProofPhotoUrl]
+      : []
 
   return (
     <div className="space-y-12">
@@ -517,6 +522,14 @@ function OrderDetails({ orderId }: { orderId: string }) {
               <div className="rounded-2xl border border-nearkart-100 bg-nearkart-50/50 p-4 text-sm text-ink-700">
                 You approved the smaller order — waiting for {order.shopName} to confirm it.
               </div>
+            ) : order.partialFulfilment?.state === 'EXPIRED' ? (
+              <div className="rounded-2xl border border-ink-100 bg-white p-4 text-sm text-ink-700">
+                The updated order expired before you responded, so it was cancelled.
+              </div>
+            ) : order.partialFulfilment?.state === 'DECLINED' ? (
+              <div className="rounded-2xl border border-ink-100 bg-white p-4 text-sm text-ink-700">
+                You declined the smaller order, so it was cancelled.
+              </div>
             ) : null}
 
             {/* Order status timeline */}
@@ -563,20 +576,22 @@ function OrderDetails({ orderId }: { orderId: string }) {
               </div>
             </div>
 
-            {/* Delivery-proof photo — captured by the driver on the NearCart-Inventory side and
-                relayed here via the DELIVERED webhook/poll (see `deliveryProofPhotoUrl` on
-                `Order`). Null for orders delivered before this field existed, so this section
-                simply doesn't render rather than showing an empty placeholder. */}
-            {order.deliveryProofPhotoUrl ? (
+            {deliveryPhotos.length > 0 ? (
               <div className="rounded-[2.5rem] border border-ink-100 bg-white p-8 shadow-sm">
                 <h3 className="mb-6 font-display text-xl font-bold text-ink-900">
-                  Delivery proof
+                  {deliveryPhotos.length > 1 ? 'Delivery photos' : 'Delivery photo'}
                 </h3>
-                <img
-                  alt="Proof of delivery, provided by your delivery partner"
-                  className="max-h-96 w-full rounded-2xl object-cover"
-                  src={order.deliveryProofPhotoUrl}
-                />
+                <div className={deliveryPhotos.length > 1 ? 'grid grid-cols-2 gap-3' : ''}>
+                  {deliveryPhotos.map((url, index) => (
+                    <a href={url} key={`${url}-${index}`} rel="noreferrer" target="_blank">
+                      <img
+                        alt={`Photo ${index + 1} of your delivery, taken by the driver`}
+                        className={`w-full rounded-2xl object-cover ${deliveryPhotos.length > 1 ? 'aspect-square' : 'max-h-96'}`}
+                        src={url}
+                      />
+                    </a>
+                  ))}
+                </div>
               </div>
             ) : null}
 

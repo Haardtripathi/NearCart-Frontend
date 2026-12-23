@@ -65,14 +65,22 @@ export async function addItemsToOrder(
 }
 
 /** Uploads one photo for a photo item and returns its URL. */
-export async function uploadOrderPhoto(photo: Blob) {
+async function uploadPhoto(photo: Blob, path: string) {
   const form = new FormData()
   form.append('file', photo, 'item.jpg')
-  const { data } = await httpClient.post<{ item: { url: string } }>('/customer/order-photos', form, {
+  const { data } = await httpClient.post<{ item: { url: string; previewUrl?: string } }>(path, form, {
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 60_000,
   })
-  return data.item.url
+  return data.item
+}
+
+export async function uploadOrderPhoto(photo: Blob) {
+  return (await uploadPhoto(photo, '/customer/order-photos')).url
+}
+
+export async function uploadIssuePhoto(photo: Blob, orderId: string) {
+  return uploadPhoto(photo, `/orders/${encodeURIComponent(orderId)}/help/photos`)
 }
 
 /** Which priced photo items the customer wants; the others are removed from the order. */

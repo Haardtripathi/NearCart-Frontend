@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { actOnOrderCase, getOrderHelp, newHelpId, openOrderCase, type HelpTopic, type OrderCase, type OrderHelp as Help } from '@/api/orderHelp'
-import { uploadOrderPhoto } from '@/api/orders'
+import { actOnOrderCase, answerHelpDraft, discardHelpDraft, getHelpDraft, getOrderHelp, listHelpDrafts, newHelpId, startHelpDraft, submitHelpDraft, type BagDetails, type HelpDraft, type HelpDraftSummary, type HelpTopic, type OrderCase, type OrderHelp as Help } from '@/api/orderHelp'
+import { uploadIssuePhoto } from '@/api/orders'
 import { getApiErrorMessage } from '@/utils/api'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { resizePhoto } from '@/utils/photoItems'
@@ -23,10 +23,15 @@ export function OrderHelp({ orderId, orderStatus, onChat }: { orderId: string; o
   const [help, setHelp] = useState<Help | null>(null)
   const [isOpen, setIsOpen] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
+  const [drafts, setDrafts] = useState<HelpDraftSummary[]>([])
+  const [openedDraft, setOpenedDraft] = useState<HelpDraftSummary | null>(null)
+  const [submitted, setSubmitted] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     try {
-      setHelp(await getOrderHelp(orderId))
+      const [currentHelp, savedDrafts] = await Promise.all([getOrderHelp(orderId), listHelpDrafts(orderId).catch(() => null)])
+      setHelp(currentHelp)
+      if (savedDrafts) setDrafts(savedDrafts)
     } catch {
       // Shown as it was last read; the next round tries again.
     }
@@ -48,9 +53,23 @@ export function OrderHelp({ orderId, orderStatus, onChat }: { orderId: string; o
   }, [refresh, orderStatus])
 
   if (!help) return null
+  if (help.availability) {
+    return (
+      <section aria-label="Help with this order" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="font-bold text-slate-900">Help with this order</h2>
+        <p role="status" className="text-sm text-slate-600">
+          {help.availability === 'SYNCING'
+            ? 'We’re sending your order to the shop. Help will be available once it syncs.'
+            : 'Help and live order updates are temporarily unavailable. Please try again shortly.'}
+        </p>
+        <button className={secondary} onClick={() => void refresh()} type="button">Try again</button>
+      </section>
+    )
+  }
   const answer = help.answers.find((item) => item.id === picked)
-  const topic = help.topics.find((item) => item.kind === picked)
-  const nothingToAsk = help.answers.length + help.topics.length === 0
+  const activeDraft = openedDraft ?? drafts.find(({ kind }) => kind === picked)
+  const topic = help.topics.find((item) => item.kind === (activeDraft?.kind ?? picked))
+  const nothingToAsk = help.answers.length + help.topics.length + drafts.length === 0 && !openedDraft
   if (nothingToAsk && help.cases.length === 0) return null
 
   function replaceCase(item: OrderCase) {
@@ -60,8 +79,9 @@ export function OrderHelp({ orderId, orderStatus, onChat }: { orderId: string; o
 
   return (
     <section aria-label="Help with this order" className="space-y-4">
+      {submitted ? <p role="status" className="text-sm font-semibold text-slate-700">Report sent. You can follow updates below. {help.cases.some(({ id }) => id === submitted) ? <a className="underline" href={`#case-${submitted}`}>View case</a> : null}</p> : null}
       {help.cases.map((item) => (
-        <CaseCard item={item} key={item.id} onChange={replaceCase} orderId={orderId} />
+        <CaseCard item={item} initiallyOpen={submitted === item.id} key={item.id} onChange={replaceCase} orderId={orderId} />
       ))}
 
       {nothingToAsk ? null : (
@@ -72,6 +92,7 @@ export function OrderHelp({ orderId, orderStatus, onChat }: { orderId: string; o
             onClick={() => {
               setIsOpen(!isOpen)
               setPicked(null)
+              setOpenedDraft(null)
             }}
             type="button"
           >
@@ -94,21 +115,36 @@ export function OrderHelp({ orderId, orderStatus, onChat }: { orderId: string; o
                     </button>
                   ) : null}
                 </div>
-              ) : topic ? (
+              ) : topic || activeDraft ? (
                 <ReportForm
                   help={help}
-                  key={topic.kind}
-                  onBack={() => setPicked(null)}
-                  onSent={(item) => {
-                    replaceCase(item)
+                  key={activeDraft?.kind ?? topic?.kind}
+                  draftId={activeDraft?.id}
+                  onDraft={(draft) => setDrafts((current) => [draft, ...current.filter(({ id }) => id !== draft.id)])}
+                  onBack={() => {
                     setPicked(null)
+                    setOpenedDraft(null)
+                    void refresh()
+                  }}
+                  onSent={(caseId) => {
+                    setSubmitted(caseId)
+                    setPicked(null)
+                    setOpenedDraft(null)
                     setIsOpen(false)
+                    void refresh()
                   }}
                   orderId={orderId}
                   topic={topic}
                 />
               ) : (
                 <ul className="divide-y divide-slate-100">
+                  {drafts.map((draft) => (
+                    <li key={draft.id}>
+                      <button className="min-h-13 w-full px-5 py-3 text-left font-semibold text-slate-900 hover:bg-slate-50" onClick={() => setOpenedDraft(draft)} type="button">
+                        Resume report · {help.topics.find(({ kind }) => kind === draft.kind)?.title ?? draft.kind.toLowerCase().replaceAll('_', ' ')}
+                      </button>
+                    </li>
+                  ))}
                   {[...help.answers.map((item) => ({ id: item.id, title: item.title })), ...help.topics.map((item) => ({ id: item.kind, title: item.title }))].map((item) => (
                     <li key={item.id}>
                       <button className="flex min-h-13 w-full items-center justify-between gap-3 px-5 py-3 text-left text-slate-900 hover:bg-slate-50" onClick={() => setPicked(item.id)} type="button">
@@ -138,17 +174,60 @@ function BackButton({ title, onClick }: { title: string; onClick: () => void }) 
   )
 }
 
-function ReportForm({ orderId, topic, help, onSent, onBack }: { orderId: string; topic: HelpTopic; help: Help; onSent: (item: OrderCase) => void; onBack: () => void }) {
+function ReportForm({ orderId, topic, draftId, help, onDraft, onSent, onBack }: {
+  orderId: string; topic?: HelpTopic; draftId?: string; help: Help; onDraft: (draft: HelpDraftSummary) => void; onSent: (caseId: string) => void; onBack: () => void
+}) {
+  const [draft, setDraft] = useState<HelpDraft | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [bags, setBags] = useState('')
+  const [seal, setSeal] = useState<BagDetails['seal']>('UNKNOWN')
   const [quantities, setQuantities] = useState<Record<string, number>>({})
   const [text, setText] = useState('')
-  const [photos, setPhotos] = useState<string[]>([])
+  const [photos, setPhotos] = useState<Array<{ url: string; previewUrl?: string }>>([])
   const [uploading, setUploading] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const requestId = useRef(newHelpId())
+  const request = useRef<{ key: string; id: string } | null>(null)
+  const reportKind = topic?.kind
+
+  useEffect(() => {
+    let active = true
+    setError(null)
+    setLoading(true)
+    const load = draftId ? getHelpDraft(orderId, draftId) : startHelpDraft(orderId, reportKind!)
+    void load.then((item) => {
+      if (!active) return
+      setDraft(item)
+    }).catch((failure) => {
+      if (active) setError(getApiErrorMessage(failure, 'Could not open this report. Try again.'))
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [draftId, loadAttempt, orderId, reportKind])
+
+  useEffect(() => {
+    if (draft && !draft.submittedCaseId) onDraft({ id: draft.id, kind: draft.kind })
+  }, [draft])
 
   const items = Object.entries(quantities).flatMap(([id, quantity]) => (quantity > 0 ? [{ id, quantity }] : []))
-  const missing = topic.pickItems && items.length === 0 ? 'Pick the items first' : topic.textRequired && !text.trim() ? 'Tell us what happened first' : null
+  const [editing, setEditing] = useState<'SELECT_ITEMS' | 'CONFIRM_BAG_COUNT' | 'ADD_DESCRIPTION' | 'ADD_EVIDENCE' | null>(null)
+  const latest = [...new Map(draft?.transcript.map((entry) => [entry.promptId, entry])).values()]
+  function editAnswers() {
+    const selected = latest.find((entry) => entry.promptId === 'SELECT_ITEMS')
+    const bag = latest.find((entry) => entry.promptId === 'CONFIRM_BAG_COUNT')
+    const detail = latest.find((entry) => entry.promptId === 'ADD_DESCRIPTION')
+    setQuantities(Object.fromEntries(selected?.answer.map(({ id, quantity }) => [id, quantity]) ?? []))
+    setBags(bag?.answer == null ? '' : String(bag.answer.received))
+    setSeal(bag?.answer?.seal ?? 'UNKNOWN')
+    setText(detail?.answer ?? '')
+    setPhotos(draft?.photoPreviews ?? [])
+  }
+  const prompt = draft?.prompt
+  const step = editing ?? prompt?.promptId
+  const missing = step === 'SELECT_ITEMS' && items.length === 0 ? 'Pick the items first' :
+    step === 'ADD_DESCRIPTION' && (editing ? topic?.textRequired : prompt?.required) && !text.trim() ? 'Tell us what happened first' : null
 
   async function addPhotos(files: FileList | null) {
     const chosen = Array.from(files ?? []).slice(0, MAX_PHOTOS - photos.length)
@@ -157,8 +236,8 @@ function ReportForm({ orderId, topic, help, onSent, onBack }: { orderId: string;
     setError(null)
     try {
       for (const file of chosen) {
-        const url = await uploadOrderPhoto(await resizePhoto(file))
-        setPhotos((current) => [...current, url])
+        const photo = await uploadIssuePhoto(await resizePhoto(file), orderId)
+        setPhotos((current) => [...current, photo])
       }
     } catch (problem) {
       setError(getApiErrorMessage(problem, 'That photo could not be uploaded. Try another one.'))
@@ -167,26 +246,70 @@ function ReportForm({ orderId, topic, help, onSent, onBack }: { orderId: string;
     }
   }
 
-  async function send() {
+  async function send(toSupport = false) {
+    if (!draft || !step) return
     setSending(true)
     setError(null)
     try {
-      onSent(await openOrderCase(orderId, { clientRequestId: requestId.current, kind: topic.kind, items, text: text.trim(), photos }))
+      if (toSupport || step === 'REVIEW_CASE') {
+        onSent(await submitHelpDraft(orderId, draft.id, draft.caseRevision, toSupport))
+        return
+      }
+      const answer = step === 'SELECT_ITEMS' ? items :
+        step === 'CONFIRM_BAG_COUNT' ? (bags === '' ? null : { received: Number(bags), seal }) :
+        step === 'ADD_DESCRIPTION' ? text.trim() : photos.map(({ url }) => url)
+      const payload = { promptId: step, answer, expectedCaseRevision: draft.caseRevision }
+      const key = JSON.stringify(payload)
+      if (request.current?.key !== key) request.current = { key, id: newHelpId() }
+      setDraft(await answerHelpDraft(orderId, draft.id, { ...payload, requestId: request.current.id }))
+      setEditing(null)
     } catch (problem) {
-      setError(getApiErrorMessage(problem, "Your report wasn't sent. Try again."))
+      setError(getApiErrorMessage(problem, 'Could not save this step. Try again.'))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function discard() {
+    if (!draft) return
+    setSending(true)
+    try {
+      await discardHelpDraft(orderId, draft.id, draft.caseRevision)
+      onBack()
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, 'Could not discard this report. Try again.'))
+    } finally {
       setSending(false)
     }
   }
 
   return (
     <div className="space-y-5 p-5">
-      <BackButton onClick={onBack} title={topic.title} />
+      <BackButton onClick={onBack} title={topic?.title ?? 'Resume report'} />
+      {loading ? <p role="status">Opening report…</p> : null}
+      {draft?.submittedCaseId ? <p role="status">This report was sent. <button className={secondary} type="button" onClick={() => onSent(draft.submittedCaseId!)}>View case</button></p> : null}
+      {draft && !draft.available && !draft.submissionPending && !draft.submittedCaseId ? <p role="status">This issue can no longer be reported for this order.</p> : null}
+      {!loading && prompt ? <h4 className="font-semibold text-slate-900">{editing === 'SELECT_ITEMS' ? 'Edit affected items' : editing === 'CONFIRM_BAG_COUNT' ? 'Edit bag details' : editing === 'ADD_DESCRIPTION' ? 'Edit description' : editing === 'ADD_EVIDENCE' ? 'Edit photos' : prompt.title}</h4> : null}
+      {step === 'CONFIRM_BAG_COUNT' ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="text-sm font-medium">Bags received (optional)
+            <input className={field} inputMode="numeric" value={bags} maxLength={2}
+              onChange={(event) => setBags(event.target.value.replace(/\D/g, ''))} />
+          </label>
+          <label className="text-sm font-medium">Bag seal condition
+            <select className={field} value={seal} disabled={bags === ''} onChange={(event) => setSeal(event.target.value as BagDetails['seal'])}>
+              <option value="UNKNOWN">Not sure</option><option value="INTACT">Intact</option>
+              <option value="OPEN">Opened</option><option value="DAMAGED">Damaged</option>
+            </select>
+          </label>
+        </div>
+      ) : null}
 
-      {topic.pickItems ? (
+      {step === 'SELECT_ITEMS' ? (
         <fieldset>
           <legend className="text-sm font-bold text-slate-900">Which items, and how many?</legend>
           <ul className="mt-2 divide-y divide-slate-100">
-            {help.items.map((item) => {
+            {(editing ? help.items : (prompt?.allowedOptions ?? [])).map((item) => {
               const quantity = quantities[item.id] ?? 0
               const set = (value: number) => setQuantities((current) => ({ ...current, [item.id]: value }))
               return (
@@ -207,18 +330,20 @@ function ReportForm({ orderId, topic, help, onSent, onBack }: { orderId: string;
         </fieldset>
       ) : null}
 
-      <label className="block text-sm font-bold text-slate-900">
-        {topic.question}
-        <textarea className={field} maxLength={500} onChange={(event) => setText(event.target.value)} rows={3} value={text} />
-      </label>
+      {step === 'ADD_DESCRIPTION' ? (
+        <label className="block text-sm font-bold text-slate-900">
+          Details {prompt?.required ? '' : '(optional)'}
+          <textarea className={field} maxLength={500} onChange={(event) => setText(event.target.value)} rows={3} value={text} />
+        </label>
+      ) : null}
 
-      <div>
+      {step === 'ADD_EVIDENCE' ? <div>
         <p className="text-sm font-bold text-slate-900">Photos (optional, up to {MAX_PHOTOS})</p>
         <div className="mt-2 flex flex-wrap gap-3">
-          {photos.map((url, index) => (
+          {photos.map(({ url, previewUrl }, index) => (
             <div className="relative h-20 w-20 overflow-hidden rounded-xl bg-slate-100" key={url}>
-              <img alt={`Photo ${index + 1}`} className="h-full w-full object-cover" src={url} />
-              <button aria-label={`Remove photo ${index + 1}`} className="absolute right-1 top-1 h-7 w-7 rounded-full bg-slate-900/75 text-white" onClick={() => setPhotos((current) => current.filter((other) => other !== url))} type="button">×</button>
+              <img alt={`Photo ${index + 1}`} className="h-full w-full object-cover" src={previewUrl ?? url} />
+              <button aria-label={`Remove photo ${index + 1}`} className="absolute right-1 top-1 h-7 w-7 rounded-full bg-slate-900/75 text-white" onClick={() => setPhotos((current) => current.filter((other) => other.url !== url))} type="button">×</button>
             </div>
           ))}
           {photos.length < MAX_PHOTOS ? (
@@ -238,17 +363,52 @@ function ReportForm({ orderId, topic, help, onSent, onBack }: { orderId: string;
             </label>
           ) : null}
         </div>
-      </div>
+      </div> : null}
 
-      {error ? <p className="text-sm text-red-700" role="alert">{error}</p> : null}
-      <div>
+      {step === 'REVIEW_CASE' && draft ? (
+        <ul className="space-y-2 text-sm text-slate-700">
+          {latest.map((entry) => {
+            switch (entry.promptId) {
+              case 'SELECT_ITEMS': return <li key={entry.promptId}>{entry.answer.map(({ id, quantity }) => `${quantity} × ${help.items.find((item) => item.id === id)?.name ?? 'Order item'}`).join(', ')}</li>
+              case 'CONFIRM_BAG_COUNT': return entry.answer ? <li key={entry.promptId}>Bags received {entry.answer.received} · {entry.answer.seal.toLowerCase()}</li> : null
+              case 'ADD_DESCRIPTION': return entry.answer ? <li className="whitespace-pre-wrap break-words" key={entry.promptId}>{entry.answer}</li> : null
+              case 'ADD_EVIDENCE': return <li key={entry.promptId}>{entry.answer.length} photo{entry.answer.length === 1 ? '' : 's'} attached</li>
+            }
+          })}
+        </ul>
+      ) : null}
+      {step === 'REVIEW_CASE' && draft?.available && !draft.submissionPending ? (
+        <div className="flex flex-wrap gap-2">
+          {latest.map(({ promptId }) => (
+            <button className={secondary} key={promptId} disabled={sending} type="button" onClick={() => { editAnswers(); setEditing(promptId) }}>
+              {promptId === 'SELECT_ITEMS' ? 'Edit items' : promptId === 'CONFIRM_BAG_COUNT' ? 'Edit bag details' : promptId === 'ADD_DESCRIPTION' ? 'Edit description' : 'Edit photos'}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {editing ? <button className={secondary} disabled={sending} type="button" onClick={() => setEditing(null)}>Cancel edit</button> : null}
+      {error ? (
+        <div className="space-y-2">
+          <p className="text-sm text-red-700" role="alert">{error}</p>
+          <button className={secondary} disabled={sending || loading} onClick={() => setLoadAttempt((attempt) => attempt + 1)} type="button">Refresh draft</button>
+        </div>
+      ) : null}
+      {!loading && draft && step && !draft.submissionToSupport && (draft.available || draft.submissionPending) ? <div>
         <button className={`${primary} w-full`} disabled={sending || uploading || missing !== null} onClick={() => void send()} type="button">
-          {sending ? 'Sending…' : (missing ?? 'Send report')}
+          {sending ? 'Saving…' : (missing ?? (step === 'REVIEW_CASE' ? (draft.submissionPending ? 'Retry sending report' : 'Send report') : editing ? 'Save changes' : 'Continue'))}
         </button>
         <p className="mt-2 text-center text-sm text-slate-600">
-          {topic.goesTo === 'SHOP' ? 'The shop answers first. If it doesn’t, NearCart steps in.' : 'This goes straight to NearCart. The shop can’t see it.'}
+          {topic?.goesTo === 'SHOP' ? 'The shop answers first. If it doesn’t, NearCart steps in.' : topic ? 'This goes straight to NearCart. The shop can’t see it.' : ''}
         </p>
-      </div>
+      </div> : null}
+      {!loading && draft && !draft.submittedCaseId && (draft.available || draft.submissionToSupport) && (!draft.submissionPending || draft.submissionToSupport) ? (
+        <button className={secondary} disabled={sending || uploading} onClick={() => void send(true)} type="button">
+          {draft.submissionPending ? 'Retry contacting support' : 'Talk to support'}
+        </button>
+      ) : null}
+      {!loading && draft && !draft.submittedCaseId && !draft.submissionPending ? (
+        <button className={secondary} disabled={sending || uploading} onClick={() => void discard()} type="button">Discard draft</button>
+      ) : null}
     </div>
   )
 }
@@ -278,8 +438,8 @@ function eventText(event: OrderCase['events'][number], shopName: string): { who:
   }
 }
 
-function CaseCard({ orderId, item, onChange }: { orderId: string; item: OrderCase; onChange: (item: OrderCase) => void }) {
-  const [isOpen, setIsOpen] = useState(item.status === 'WAITING_CUSTOMER')
+function CaseCard({ orderId, item, onChange, initiallyOpen }: { orderId: string; item: OrderCase; onChange: (item: OrderCase) => void; initiallyOpen: boolean }) {
+  const [isOpen, setIsOpen] = useState(initiallyOpen || item.status === 'WAITING_CUSTOMER')
   const [text, setText] = useState('')
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -322,7 +482,7 @@ function CaseCard({ orderId, item, onChange }: { orderId: string; item: OrderCas
       </button>
 
       {isOpen ? (
-        <div className="space-y-4 border-t border-slate-200 p-5">
+        <div id={`case-${item.id}`} className="space-y-4 border-t border-slate-200 p-5">
           <div className="space-y-1 text-slate-700">
             {item.items.map((line) => (
               <p key={line.id}>{line.quantity} × {line.name}</p>

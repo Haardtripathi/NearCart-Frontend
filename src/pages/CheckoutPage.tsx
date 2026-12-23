@@ -1025,6 +1025,24 @@ export function CheckoutPage() {
           continue
         }
 
+        if (validationResponse.item.invalidItems.length > 0 || validationResponse.item.outOfStockItems.length > 0) {
+          failed.push({
+            shopId: cart.shopId,
+            shopName: cart.shopName,
+            message: `${prefix}Some items are no longer available in the quantities you picked. Review the updated cart before placing your order.`,
+          })
+          continue
+        }
+
+        if (validationResponse.item.changedPriceItems.length > 0) {
+          failed.push({
+            shopId: cart.shopId,
+            shopName: cart.shopName,
+            message: `${prefix}Prices changed for one or more items. Your cart has been refreshed with the latest prices — please review the updated total and place your order again.`,
+          })
+          continue
+        }
+
         // Bug found via live testing 2026-08-19: the delivery fee / weather surcharge part of the
         // total depends on the address and can change between the page-load validation and this
         // submit-time call. If the freshly validated total differs from what was on screen, stop
@@ -1035,18 +1053,6 @@ export function CheckoutPage() {
             shopId: cart.shopId,
             shopName: cart.shopName,
             message: `${prefix}Your delivery fee or total changed since this page loaded — your order summary has been refreshed. Please review it and place your order again.`,
-          })
-          continue
-        }
-
-        // Bug found via live cross-repo testing 2026-08-09: a price that changed between page
-        // load and submit must not be charged silently. `POST /orders` also enforces this with the
-        // per-item `expectedPrice` below; this cheaper check avoids a doomed request.
-        if (validationResponse.item.changedPriceItems.length > 0) {
-          failed.push({
-            shopId: cart.shopId,
-            shopName: cart.shopName,
-            message: `${prefix}Prices changed for one or more items. Your cart has been refreshed with the latest prices — please review the updated total and place your order again.`,
           })
           continue
         }
@@ -1194,7 +1200,7 @@ export function CheckoutPage() {
 
         <article className="rounded-[1.75rem] border border-white/80 bg-white/90 p-8 text-center shadow-[0_20px_70px_-45px_rgba(17,33,23,0.45)]">
           <p className="text-sm leading-7 text-slate-600">
-            There is nothing to place yet. Add a few items first and then come back here to finish your order.
+            {submitError ?? validationMessage ?? 'Add items to your cart to place an order.'}
           </p>
           <Link
             className="mt-6 inline-flex rounded-full bg-nearkart-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-nearkart-700"
