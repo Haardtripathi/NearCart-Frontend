@@ -11,6 +11,7 @@ import { ShopFilterBar } from '@/components/shop/ShopFilterBar'
 import { ShopMapView } from '@/components/shop/ShopMapView'
 import { useCustomerCity } from '@/hooks/useCustomerCity'
 import { useFavoriteShops } from '@/hooks/useFavoriteShops'
+import { useReportSearchMiss } from '@/hooks/useReportSearchMiss'
 import { MIN_PRODUCT_QUERY, useShopDirectory, type ShopEntry } from '@/hooks/useShopDirectory'
 import { GOOGLE_MAPS_API_KEY } from '@/utils/googleMaps'
 import { addRecentSearch } from '@/utils/recentSearches'
@@ -79,7 +80,7 @@ function EmptyState({ search, blockers, hasFilters, isCompact, onRemove, onClear
             : hasFilters
               ? 'No single filter is the cause. Clear them all to start again.'
               : search
-                ? 'Check the spelling, or try a shorter word.'
+                ? 'Check the spelling, or try a shorter word. Shops near you get to know what people look for.'
                 : 'Try another delivery address, or check back soon.'}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -198,6 +199,8 @@ export function ShopsPage() {
   const isListed = (entry: ShopEntry) => entry.isShopMatch
   const nearCards = delivering.filter(isListed)
   const farCards = visible.filter((entry) => !canDeliverHere(entry.shop) && isListed(entry))
+  const foundNothing = Boolean(search) && !isLoading && !shops.error && !products.error && entries.length === 0 && products.value?.items.length === 0
+  useReportSearchMiss(search, coordinates, foundNothing)
   const correctedQuery = search ? (products.value?.meta.correctedQuery ?? null) : null
   const moreAtShops = visible.flatMap(({ shop, matches }) => {
     const hidden = (products.value?.meta.perShopTotals?.[shop.id] ?? 0) - matches.length

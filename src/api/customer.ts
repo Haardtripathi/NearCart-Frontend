@@ -111,3 +111,7 @@ export async function setFavoriteShop(shopId: string, isFavorite: boolean) {
 
   await (isFavorite ? httpClient.post(url) : httpClient.delete(url))
 }
+
+export async function reportSearchMiss(q: string, lat: number, lng: number) {
+  await httpClient.post('/customer/search-misses', { q, lat, lng })
+}
