@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { AuthPageShell } from '@/components/auth/AuthPageShell'
 import { Button } from '@/components/shared/Button'
@@ -120,6 +120,12 @@ export function LoginPage() {
           type="password"
           value={formValues.password}
         />
+
+        <p className="text-right text-sm">
+          <Link className="font-semibold text-nearkart-700" state={{ email: formValues.email }} to="/forgot-password">
+            Forgot password?
+          </Link>
+        </p>
 
         {submitError && (
           <div

@@ -52,6 +52,15 @@ export async function logout() {
   return data
 }
 
+/** Emails a code for a new password. The answer never says whether the address has an account. */
+export async function requestPasswordCode(email: string) {
+  await httpClient.post('/auth/forgot-password', { email })
+}
+
+export async function resetPasswordWithCode(payload: { email: string; code: string; password: string }) {
+  await httpClient.post('/auth/reset-password-code', payload)
+}
+
 export async function sendEmailOtp() {
   const { data } = await httpClient.post<SendOtpResponse>('/auth/otp/send')
 

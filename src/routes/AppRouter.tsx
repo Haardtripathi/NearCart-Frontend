@@ -17,6 +17,7 @@ import { OrderSuccessPage } from '@/pages/OrderSuccessPage'
 import { OrdersPage } from '@/pages/OrdersPage'
 import { ShopDetailsPage } from '@/pages/ShopDetailsPage'
 import { ShopsPage } from '@/pages/ShopsPage'
+import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterCustomerPage } from '@/pages/auth/RegisterCustomerPage'
 import { RegisterShopOwnerPage } from '@/pages/auth/RegisterShopOwnerPage'
@@ -86,6 +87,7 @@ export function AppRouter() {
           </Route>
           <Route element={<GuestRoute />}>
             <Route path="login" element={<LoginPage />} />
+            <Route path="forgot-password" element={<ForgotPasswordPage />} />
             <Route path="register/customer" element={<RegisterCustomerPage />} />
             <Route path="register/shop-owner" element={<RegisterShopOwnerPage />} />
           </Route>
