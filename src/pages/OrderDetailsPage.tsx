@@ -360,7 +360,12 @@ function OrderDetails({ orderId }: { orderId: string }) {
                     {order.status === 'PENDING_CONFIRMATION' && (order.inventorySyncStatus === 'PENDING' || order.inventorySyncStatus === 'FAILED')
                       ? <span className="text-sm text-ink-600">Waiting to reach shop</span>
                       : <StatusPill
-                      label={ORDER_STATUS_LABELS[order.status]}
+                      label={
+                        order.partialFulfilment?.state === 'AWAITING_CUSTOMER' ||
+                        (order.status === 'PENDING_CONFIRMATION' && order.items.some((item) => item.photoStatus === 'PRICED'))
+                          ? 'Waiting for you'
+                          : ORDER_STATUS_LABELS[order.status]
+                      }
                       tone={ORDER_STATUS_TONES[order.status]}
                     />}
                     <button

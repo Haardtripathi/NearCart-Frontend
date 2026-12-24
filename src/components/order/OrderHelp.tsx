@@ -307,7 +307,7 @@ function ReportForm({ orderId, topic, draftId, help, onDraft, onSent, onBack }: 
 
       {step === 'SELECT_ITEMS' ? (
         <fieldset>
-          <legend className="text-sm font-bold text-slate-900">Which items, and how many?</legend>
+          <legend className="sr-only">Which items, and how many?</legend>
           <ul className="mt-2 divide-y divide-slate-100">
             {(editing ? help.items : (prompt?.allowedOptions ?? [])).map((item) => {
               const quantity = quantities[item.id] ?? 0
