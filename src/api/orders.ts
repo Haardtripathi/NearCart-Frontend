@@ -1,3 +1,5 @@
+import { isAxiosError } from 'axios'
+
 import { httpClient } from '@/api/http'
 import type {
   CreateOrderPayload,
@@ -6,7 +8,7 @@ import type {
   OrderReviewResponse,
 } from '@/types/order'
 
-export async function createOrder(payload: CreateOrderPayload) {
+async function createOrder(payload: CreateOrderPayload) {
   const { data } = await httpClient.post<OrderResponse>('/orders', payload)
 
   return data
@@ -17,6 +19,37 @@ export async function getCheckoutRequest(shopId: string, requestId: string) {
     `/orders/checkout-requests/${encodeURIComponent(shopId)}/${encodeURIComponent(requestId)}`,
   )
   return data
+}
+
+// Three looks, long enough apart for a slow server to finish.
+const CHECK_AFTER_MS = [1_000, 2_500, 4_000]
+
+/** No answer came back, so nobody here knows if the order was placed. */
+export class OrderAnswerLostError extends Error {
+  constructor() {
+    super("The connection dropped, so we can't tell yet if your order went through. Check your internet and press the button again. You won't get it twice.")
+  }
+}
+
+/**
+ * Places the order. When the answer gets lost on the way (weak signal, a slow server) it looks up
+ * whether the order went in, instead of telling the customer that it failed.
+ */
+export async function placeOrder(payload: CreateOrderPayload & { checkoutRequestId: string }): Promise<{ item: OrderResponse['item'] }> {
+  try {
+    return await createOrder(payload)
+  } catch (error) {
+    if (!isAxiosError(error)) throw error
+    const { response } = error
+    if (response && response.status < 502 && response.data?.details?.code !== 'CHECKOUT_IN_PROGRESS') throw error
+
+    for (const wait of CHECK_AFTER_MS) {
+      await new Promise((resolve) => setTimeout(resolve, wait))
+      const { item } = await getCheckoutRequest(payload.shopId, payload.checkoutRequestId).catch(() => ({ item: null }))
+      if (item) return { item }
+    }
+    throw response ? error : new OrderAnswerLostError()
+  }
 }
 
 export async function getOrderById(orderId: string) {

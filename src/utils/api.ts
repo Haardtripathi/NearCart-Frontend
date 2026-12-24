@@ -1,5 +1,7 @@
 import axios from 'axios'
 
+export const NO_CONNECTION_MESSAGE = "Can't reach NearCart right now. Check your internet and try again."
+
 export function getApiErrorMessage(error: unknown, fallbackMessage: string) {
   if (!axios.isAxiosError(error)) {
     return fallbackMessage
@@ -11,7 +13,7 @@ export function getApiErrorMessage(error: unknown, fallbackMessage: string) {
       : null
 
   if (!message) {
-    return fallbackMessage
+    return error.response ? fallbackMessage : NO_CONNECTION_MESSAGE
   }
 
   return message

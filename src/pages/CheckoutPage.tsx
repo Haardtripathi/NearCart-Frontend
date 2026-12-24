@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Country, State, City } from 'country-state-city'
 
 import { getCustomerAddresses, getCustomerLoyalty, getCustomerProfile /* , validateCoupon — COUPONS DISABLED 2026-09-26 (owner) */ } from '@/api/customer'
-import { createOrder, getCheckoutRequest } from '@/api/orders'
+import { getCheckoutRequest, OrderAnswerLostError, placeOrder } from '@/api/orders'
 import { validateCart } from '@/api/shops'
 import { AddressMapPicker } from '@/components/location/AddressMapPicker'
 import type { PickedLocation } from '@/components/location/AddressMapPicker'
@@ -1074,7 +1074,7 @@ export function CheckoutPage() {
 
         const checkoutRequestId = useCartStore.getState().carts[cart.shopId]?.checkoutRequestId ?? newCheckoutGroupId()
         useCartStore.getState().setCheckoutRequestId(cart.shopId, checkoutRequestId)
-        const response = await createOrder({
+        const response = await placeOrder({
           checkoutRequestId,
           shopId: validationResponse.item.shop.id,
           addressId: formValues.addressId,
@@ -1134,7 +1134,9 @@ export function CheckoutPage() {
             ? formatServiceAreaMessage(serviceAreaInfo)
             : axios.isAxiosError(error)
               ? getApiErrorMessage(error, 'Unable to place order.')
-              : 'Unable to place order.'
+              : error instanceof OrderAnswerLostError
+                ? error.message
+                : 'Unable to place order.'
         if (serviceAreaInfo && !multiShop) {
           setServiceAreaMessage(message)
         }
