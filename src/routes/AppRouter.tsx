@@ -10,6 +10,7 @@ import { MainLayout } from '@/layouts/MainLayout'
 import { CartPage } from '@/pages/CartPage'
 import { CheckoutPage } from '@/pages/CheckoutPage'
 import { HomePage } from '@/pages/HomePage'
+import { DeleteAccountPage } from '@/pages/DeleteAccountPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { OrderDetailsPage } from '@/pages/OrderDetailsPage'
 import { OrderSuccessPage } from '@/pages/OrderSuccessPage'
@@ -72,6 +73,7 @@ export function AppRouter() {
           <Route path="shops/:shopId" element={<ShopDetailsPage />} />
           <Route path="search" element={<SearchRedirect />} />
           <Route path="cart" element={<CartPage />} />
+          <Route path="delete-account" element={<DeleteAccountPage />} />
           <Route element={<ProtectedRoute />}>
             <Route path="verify-email" element={<VerifyEmailPage />} />
             <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}>

@@ -25,6 +25,11 @@ export async function updateCustomerProfile(payload: CustomerProfileUpdatePayloa
   return data
 }
 
+/** A wrong password is a 403, an order on the way a 409. */
+export async function deleteCustomerAccount(password: string) {
+  await httpClient.post('/customer/account/delete', { password })
+}
+
 export async function getCustomerAddresses() {
   const { data } = await httpClient.get<AddressListResponse>('/customer/addresses')
 

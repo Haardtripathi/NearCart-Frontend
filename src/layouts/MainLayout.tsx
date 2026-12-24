@@ -274,6 +274,9 @@ export function MainLayout() {
                   <Link className="py-2 transition hover:text-nearkart-600" to="/register/shop-owner">Sell on NearCart</Link>
                 </>
               )}
+              {!user || user.role === 'CUSTOMER' ? (
+                <Link className="py-2 transition hover:text-nearkart-600" to="/delete-account">Delete my account</Link>
+              ) : null}
             </nav>
           </div>
           <p className="mt-6 border-t border-ink-50 pt-6 text-xs font-medium text-ink-400">

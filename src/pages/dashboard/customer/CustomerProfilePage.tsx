@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { getCustomerProfile, updateCustomerProfile } from '@/api/customer'
 import { PageHeader } from '@/components/PageHeader'
@@ -172,6 +173,10 @@ export function CustomerProfilePage() {
         </form>
         </DashboardCard>
       </div>
+
+      <Link className="inline-block px-2 text-sm font-semibold text-rose-700 hover:underline" to="/delete-account">
+        Delete my account
+      </Link>
     </div>
   )
 }
