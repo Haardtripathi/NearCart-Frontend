@@ -105,7 +105,7 @@ export function RegisterShopOwnerPage() {
 
   return (
     <AuthPageShell
-      description="Launch your business on NearKart. Create an account to register your shops, manage products, and join our local commerce network."
+      description="Launch your business on NearCart. Create an account to register your shops, manage products, and join our local commerce network."
       eyebrow="Merchant Portal"
       featurePoints={[
         'Shop Management: Register and manage multiple storefronts easily.',

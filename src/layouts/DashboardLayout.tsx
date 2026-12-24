@@ -80,12 +80,12 @@ export function DashboardLayout() {
         <aside className="min-w-0 rounded-[2rem] border border-white/80 bg-white/80 p-5 shadow-[0_20px_70px_-50px_rgba(17,33,23,0.45)] backdrop-blur">
           <Link className="flex items-center gap-3" to="/">
             <img
-              alt="NearKart"
+              alt="NearCart"
               className="h-11 w-11 rounded-2xl border border-white/80 bg-white/90 p-2"
               src={brandMark}
             />
             <div>
-              <p className="font-display text-lg text-ink-900">NearKart</p>
+              <p className="font-display text-lg text-ink-900">NearCart</p>
               <p className="text-xs uppercase tracking-[0.28em] text-slate-500">
                 Dashboard
               </p>
@@ -133,7 +133,7 @@ export function DashboardLayout() {
           <header className="hidden flex-wrap items-center justify-between gap-4 rounded-[2rem] border border-white/80 bg-white/85 px-6 py-5 shadow-[0_20px_70px_-50px_rgba(17,33,23,0.35)] backdrop-blur lg:flex">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.28em] text-nearkart-600">
-                NearKart workspace
+                NearCart workspace
               </p>
               <h1 className="mt-2 font-display text-3xl text-ink-900">
                 {formatRoleLabel(user.role)} Dashboard

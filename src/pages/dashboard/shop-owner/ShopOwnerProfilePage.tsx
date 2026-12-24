@@ -98,13 +98,13 @@ export function ShopOwnerProfilePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Update the business identity and owner details that power your NearKart merchant workspace."
+        description="Update the business identity and owner details that power your NearCart merchant workspace."
         eyebrow="Shop owner profile"
         title="Merchant profile settings"
       />
 
       <DashboardCard
-        description="These details help NearKart keep your merchant account and shop records aligned for future operations."
+        description="These details help NearCart keep your merchant account and shop records aligned for future operations."
         title="Update merchant profile"
       >
         <form className="space-y-5" onSubmit={handleSubmit}>

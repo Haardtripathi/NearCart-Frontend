@@ -72,7 +72,7 @@ export function CustomerOrdersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Review every signed-in order attached to your NearKart account and jump back into full order details whenever needed."
+        description="Review every signed-in order attached to your NearCart account and jump back into full order details whenever needed."
         eyebrow="Customer orders"
         title="Order history"
       />

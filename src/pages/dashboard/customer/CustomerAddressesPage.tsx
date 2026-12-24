@@ -250,7 +250,7 @@ export function CustomerAddressesPage() {
 
   async function handleDelete(addressId: string) {
     const confirmed = window.confirm(
-      'Delete this address from your NearKart account?',
+      'Delete this address from your NearCart account?',
     )
 
     if (!confirmed) {
@@ -283,7 +283,7 @@ export function CustomerAddressesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Save delivery addresses for faster checkout and keep one default address ready for future NearKart orders."
+        description="Save delivery addresses for faster checkout and keep one default address ready for future NearCart orders."
         eyebrow="Customer addresses"
         title="Address book"
       />

@@ -96,7 +96,7 @@ export function RegisterCustomerPage() {
   return (
     <AuthPageShell
       description="Join our local commerce community to track your orders, save multiple delivery addresses, and enjoy a faster checkout experience."
-      eyebrow="Join NearKart"
+      eyebrow="Join NearCart"
       featurePoints={[
         'Faster Checkout: Keep your address book ready for one-tap orders.',
         'Order History: View and track all your purchases from one dashboard.',
@@ -109,7 +109,7 @@ export function RegisterCustomerPage() {
       title="Create your account"
     >
       <div className="mb-7 space-y-1 lg:hidden">
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-nearkart-600">Join NearKart</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-nearkart-600">Join NearCart</p>
         <h2 className="font-display text-2xl font-bold text-ink-900">Create your account</h2>
       </div>
 

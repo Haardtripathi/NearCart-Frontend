@@ -8,13 +8,13 @@ interface LoadingScreenProps {
 }
 
 /**
- * Branded loading state — the NearKart mark breathing gently in place of a generic spinner, so
+ * Branded loading state — the NearCart mark breathing gently in place of a generic spinner, so
  * even a "please wait" moment carries the brand instead of feeling like a template default. Under
  * `prefers-reduced-motion` the mark renders fully static (no pulse, no ring), matching the same
  * posture as `PageTransition`/`StaggerGrid`.
  */
 export function LoadingScreen({
-  message = 'Loading your NearKart workspace...',
+  message = 'Loading your NearCart workspace...',
   fullScreen = false,
 }: LoadingScreenProps) {
   const prefersReducedMotion = useReducedMotion()

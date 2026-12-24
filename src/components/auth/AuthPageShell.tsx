@@ -42,11 +42,11 @@ export function AuthPageShell({
 
           <div className="relative flex items-center gap-4">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white shadow-glass">
-              <img alt="NearKart" className="h-8 w-8" src={brandMark} />
+              <img alt="NearCart" className="h-8 w-8" src={brandMark} />
             </div>
             <div>
-              <p className="font-display text-xl font-bold text-ink-900">NearKart</p>
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-ink-400">Commerce OS</p>
+              <p className="font-display text-xl font-bold text-ink-900">NearCart</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-ink-400">Local shops, delivered</p>
             </div>
           </div>
 
@@ -92,7 +92,7 @@ export function AuthPageShell({
           </div>
 
           <p className="mt-8 px-4 text-center text-[10px] font-medium leading-relaxed text-ink-400 sm:px-10">
-            By continuing, you agree to NearKart's Terms of Service and Privacy Policy. All transactions are secure and encrypted.
+            By continuing, you agree to NearCart's Terms of Service and Privacy Policy. All transactions are secure and encrypted.
           </p>
         </section>
       </div>

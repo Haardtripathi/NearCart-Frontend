@@ -17,6 +17,7 @@ import type { DeliverySpeed, PublicCartValidationResponse, ShopTodayStatus, Vali
 import type { Address } from '@/types/customer'
 import type { CheckoutFormValues, Order } from '@/types/order'
 import { getApiErrorMessage } from '@/utils/api'
+import { hasDeliveryNote, QUICK_DELIVERY_NOTES, toggleDeliveryNote } from '@/utils/deliveryNotes'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { isOrderNotPlaced, itemsNotInOrder } from '@/utils/checkoutRecovery'
 import { addGuestOrderId } from '@/utils/guestOrders'
@@ -1581,9 +1582,26 @@ export function CheckoutPage() {
                   className="w-full rounded-2xl border border-ink-100 bg-ink-50/30 px-5 py-3.5 text-sm font-medium text-ink-900 outline-none transition focus:border-nearkart-200 focus:bg-white focus:ring-4 focus:ring-nearkart-50"
                   onChange={(event) => updateField('notes', event.target.value)}
                   placeholder="Ring twice, etc."
+                  maxLength={1000}
                   value={formValues.notes}
                 />
               </label>
+              <div aria-label="Quick notes for the driver" className="flex flex-wrap gap-2 sm:col-span-2" role="group">
+                {QUICK_DELIVERY_NOTES.map((note) => {
+                  const isOn = hasDeliveryNote(formValues.notes, note)
+                  return (
+                    <button
+                      aria-pressed={isOn}
+                      className={`min-h-10 rounded-full border px-4 py-2 text-sm font-semibold transition ${isOn ? 'border-nearkart-600 bg-nearkart-50 text-nearkart-800' : 'border-ink-200 bg-white text-ink-600 hover:border-nearkart-300'}`}
+                      key={note}
+                      onClick={() => updateField('notes', toggleDeliveryNote(formValues.notes, note))}
+                      type="button"
+                    >
+                      {note}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           </div>
 
@@ -1675,7 +1693,7 @@ export function CheckoutPage() {
                   Order Summary
                 </p>
                 <h2 className="mt-1 font-display text-2xl font-bold text-ink-900">
-                  {cartCount} Items
+                  {cartCount} {cartCount === 1 ? 'item' : 'items'}
                 </h2>
               </div>
 

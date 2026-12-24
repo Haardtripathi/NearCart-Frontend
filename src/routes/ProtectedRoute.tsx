@@ -10,7 +10,7 @@ export function ProtectedRoute() {
   const isRestoringSession = useAuthStore((state) => state.isRestoringSession)
 
   if (!hasRestoredSession || isRestoringSession) {
-    return <LoadingScreen fullScreen message="Restoring your NearKart session..." />
+    return <LoadingScreen fullScreen message="Restoring your NearCart session..." />
   }
 
   if (!isAuthenticated) {

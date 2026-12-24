@@ -92,7 +92,7 @@ export function CustomerProfilePage() {
     <div className="space-y-6 animate-nk-fade-in">
       <div className="animate-nk-fade-slide-up">
         <PageHeader
-          description="Update the identity details that NearKart uses across your dashboard and checkout experience."
+          description="Update the identity details that NearCart uses across your dashboard and checkout experience."
           eyebrow="Customer profile"
           title="Profile settings"
         />

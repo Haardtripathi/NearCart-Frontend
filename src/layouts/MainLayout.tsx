@@ -62,12 +62,12 @@ export function MainLayout() {
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3 lg:flex-nowrap lg:gap-3 sm:px-8 lg:px-10">
           <NavLink className="flex items-center gap-3 transition-transform hover:scale-[1.02]" to="/">
             <img
-              alt="NearKart"
+              alt="NearCart"
               className="h-10 w-10 rounded-xl border border-white/70 bg-white/80 shadow-md"
               src={brandMark}
             />
             <div className="hidden sm:block lg:hidden xl:block">
-              <p className="font-display text-xl font-bold tracking-tight text-ink-900">NearKart</p>
+              <p className="font-display text-xl font-bold tracking-tight text-ink-900">NearCart</p>
             </div>
           </NavLink>
 
@@ -135,7 +135,7 @@ export function MainLayout() {
                   className="inline-flex items-center justify-center rounded-xl bg-nearkart-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-nearkart-600/20 transition hover:bg-nearkart-700 hover:shadow-lg active:scale-95"
                   to="/register/customer"
                 >
-                  Join NearKart
+                  Join NearCart
                 </Link>
               </>
             )}
@@ -238,7 +238,7 @@ export function MainLayout() {
                       className="inline-flex items-center justify-center rounded-xl bg-nearkart-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-nearkart-600/20"
                       to="/register/customer"
                     >
-                      Join NearKart
+                      Join NearCart
                     </Link>
                   </>
                 )}
@@ -261,7 +261,7 @@ export function MainLayout() {
             <div className="flex items-center gap-3">
               <img alt="" className="h-8 w-8 opacity-90" src={brandMark} />
               <div>
-                <p className="font-display text-lg font-bold tracking-tight text-ink-900">NearKart</p>
+                <p className="font-display text-lg font-bold tracking-tight text-ink-900">NearCart</p>
                 <p className="text-sm text-ink-500">Order from shops in your neighbourhood.</p>
               </div>
             </div>
@@ -271,13 +271,13 @@ export function MainLayout() {
               {user ? null : (
                 <>
                   <Link className="py-2 transition hover:text-nearkart-600" to="/register/customer">Create an account</Link>
-                  <Link className="py-2 transition hover:text-nearkart-600" to="/register/shop-owner">Sell on NearKart</Link>
+                  <Link className="py-2 transition hover:text-nearkart-600" to="/register/shop-owner">Sell on NearCart</Link>
                 </>
               )}
             </nav>
           </div>
           <p className="mt-6 border-t border-ink-50 pt-6 text-xs font-medium text-ink-400">
-            © 2026 NearKart Commerce. All rights reserved.
+            © 2026 NearCart Commerce. All rights reserved.
           </p>
           <p className="mt-2 text-xs text-ink-500">
             Some product data and photos:{' '}

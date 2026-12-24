@@ -70,7 +70,7 @@ export function ShopOwnerShopsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Review every shop under your NearKart merchant account, edit details, and monitor approval state."
+        description="Review every shop under your NearCart merchant account, edit details, and monitor approval state."
         eyebrow="Shop owner shops"
         title="Your shops"
       />

@@ -189,7 +189,7 @@ export function AdminShopsPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
+                <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-[1fr_1fr_auto]">
                   <select
                     className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-nearkart-400 focus:ring-4 focus:ring-nearkart-100"
                     onChange={(event) => {

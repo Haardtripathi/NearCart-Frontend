@@ -92,7 +92,7 @@ export function AdminDashboardPage() {
     <div className="space-y-6 animate-nk-fade-in">
       <div className="animate-nk-fade-slide-up">
         <PageHeader
-          description="Monitor platform users, shop approvals, and order flow from the NearKart control center."
+          description="Monitor platform users, shop approvals, and order flow from the NearCart control center."
           eyebrow="Admin dashboard"
           title="Platform command center"
         />
@@ -114,7 +114,7 @@ export function AdminDashboardPage() {
         </div>
         <div className="animate-nk-fade-slide-up nk-stagger-2">
           <StatCard
-            description="Database-backed shops currently registered in NearKart."
+            description="Database-backed shops currently registered in NearCart."
             label="Shops"
             value={summary.shopCount}
           />

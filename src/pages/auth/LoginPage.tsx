@@ -80,7 +80,7 @@ export function LoginPage() {
 
   return (
     <AuthPageShell
-      description="Access your personalized NearKart dashboard to manage your shopping, shop operations, or platform administration."
+      description="Access your personalized NearCart dashboard to manage your shopping, shop operations, or platform administration."
       eyebrow="Welcome back"
       featurePoints={[
         'Customers: Track orders and manage your saved delivery addresses.',
@@ -89,13 +89,13 @@ export function LoginPage() {
       ]}
       featureTitle="Everything in sync"
       footerLabel="Create a customer account"
-      footerPrompt="New to NearKart?"
+      footerPrompt="New to NearCart?"
       footerTo="/register/customer"
-      title="Access your Commerce OS"
+      title="Sign in to your account"
     >
       <div className="mb-7 space-y-1 lg:hidden animate-nk-fade-slide-up">
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-nearkart-600">Welcome back</p>
-        <h2 className="font-display text-2xl font-bold text-ink-900">Sign in to NearKart</h2>
+        <h2 className="font-display text-2xl font-bold text-ink-900">Sign in to NearCart</h2>
       </div>
 
       <form className="space-y-5 animate-nk-fade-slide-up nk-stagger-1" onSubmit={handleSubmit}>

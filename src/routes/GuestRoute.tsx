@@ -10,7 +10,7 @@ export function GuestRoute() {
   const [searchParams] = useSearchParams()
 
   if (!hasRestoredSession || isRestoringSession) {
-    return <LoadingScreen fullScreen message="Checking your NearKart session..." />
+    return <LoadingScreen fullScreen message="Checking your NearCart session..." />
   }
 
   if (user) {

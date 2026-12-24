@@ -188,7 +188,7 @@ export function HomePage() {
       {/* Features Grid */}
       <section className="space-y-12">
         <div className="text-center">
-          <h2 className="font-display text-3xl font-bold tracking-tight text-ink-900 sm:text-4xl">Why shop with NearKart?</h2>
+          <h2 className="font-display text-3xl font-bold tracking-tight text-ink-900 sm:text-4xl">Why shop with NearCart?</h2>
           <p className="mt-4 text-ink-500">Built for speed, simplicity, and your neighborhood.</p>
         </div>
 

@@ -212,7 +212,7 @@ export function OrdersPage() {
             <h3 className="font-display text-2xl font-bold text-ink-900">No orders yet</h3>
             <p className="mt-3 max-w-xs text-sm text-ink-400">
               {user?.role === 'CUSTOMER'
-                ? 'Your order history will appear here once you place your first purchase on NearKart.'
+                ? 'Your order history will appear here once you place your first purchase on NearCart.'
                 : 'No saved guest orders yet. Place an order from the storefront and it will show up here on this device.'}
             </p>
             <Link

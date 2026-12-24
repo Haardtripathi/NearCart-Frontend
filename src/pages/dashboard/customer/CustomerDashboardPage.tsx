@@ -78,7 +78,7 @@ export function CustomerDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Manage your profile, address book, and order history without leaving the NearKart storefront flow behind."
+        description="Manage your profile, address book, and order history without leaving the NearCart storefront flow behind."
         eyebrow="Customer dashboard"
         title={`Welcome back, ${profile.user.fullName.split(' ')[0]}`}
       />
@@ -99,7 +99,7 @@ export function CustomerDashboardPage() {
         </StaggerItem>
         <StaggerItem>
           <StatCard
-            description="Orders linked to your signed-in NearKart account."
+            description="Orders linked to your signed-in NearCart account."
             label="Orders"
             value={profile.stats.orderCount}
           />
@@ -113,7 +113,7 @@ export function CustomerDashboardPage() {
         </StaggerItem>
       </StaggerGrid>
 
-      <section className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.05fr_0.95fr]">
         <DashboardCard
           actions={
             <div className="flex flex-wrap gap-2">

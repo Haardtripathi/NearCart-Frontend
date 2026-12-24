@@ -49,7 +49,7 @@ export function useBackendHealth() {
           error:
             error instanceof Error
               ? error.message
-              : 'Unable to reach NearKart right now.',
+              : 'Unable to reach NearCart right now.',
           isLoading: false,
         })
       }

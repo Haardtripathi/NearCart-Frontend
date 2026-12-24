@@ -89,7 +89,7 @@ function WelcomeStep({ fullName, onNext }: { fullName: string; onNext: () => voi
   return (
     <div className="space-y-6 text-center">
       <p className="text-sm leading-7 text-ink-600">
-        Hi {fullName.split(' ')[0] || fullName}, welcome to NearKart! In just two quick steps
+        Hi {fullName.split(' ')[0] || fullName}, welcome to NearCart! In just two quick steps
         we'll get your local shops set up and keep you posted on your orders.
       </p>
       <ul className="mx-auto max-w-sm space-y-3 text-left text-sm text-ink-600">
@@ -231,7 +231,7 @@ function AddressStep({
   return (
     <form className="space-y-4" onSubmit={handleSubmit}>
       <p className="text-xs font-medium text-ink-500">
-        This becomes your default delivery address — it's also what NearKart uses to show shops
+        This becomes your default delivery address — it's also what NearCart uses to show shops
         near you, so a real address here matters more than it might look like.
       </p>
 
@@ -401,7 +401,7 @@ function NotificationsStep({ onFinish }: { onFinish: () => void }) {
         onClick={onFinish}
         type="button"
       >
-        Continue to NearKart
+        Continue to NearCart
       </button>
     </div>
   )
@@ -454,8 +454,8 @@ export function OnboardingPage() {
     <>
       {step === 'welcome' ? (
         <OnboardingShell
-          description="A couple of quick things so NearKart works better for you from the very first order."
-          eyebrow="Welcome to NearKart"
+          description="A couple of quick things so NearCart works better for you from the very first order."
+          eyebrow="Welcome to NearCart"
           step={step}
           title={`Welcome, ${user.fullName.split(' ')[0] || user.fullName}!`}
         >

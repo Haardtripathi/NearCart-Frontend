@@ -89,7 +89,7 @@ export function ShopOwnerDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Manage your merchant identity, create shops, and keep a close eye on approval status as NearKart grows into a full operating platform."
+        description="Manage your merchant identity, create shops, and keep a close eye on approval status as NearCart grows into a full operating platform."
         eyebrow="Shop owner dashboard"
         title={`Hello, ${profile.profile.businessName}`}
       />
