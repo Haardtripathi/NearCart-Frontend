@@ -1,87 +1,170 @@
 /**
- * Emoji map keyed by the flat `Shop.category` string (shop-type, e.g. "Grocery"/"Pharmacy" — see
- * `GET /public/categories`). Purely presentational; unknown categories fall back to a generic
- * shop icon rather than throwing, since this string is free-text set by shop owners.
+ * Emoji for a category name: shop types ("Grocery") and product categories ("Paneer & Tofu") alike.
+ * Same list and same rule as the customer app's src/lib/categoryIcons.ts, so both show the same
+ * picture. Names are free text, so an unknown one gets a generic shop icon.
  */
-const categoryIconMap: Record<string, string> = {
-  grocery: '🛒',
-  groceries: '🛒',
-  supermarket: '🛒',
-  pharmacy: '💊',
-  medical: '💊',
-  // `dairy` deliberately ordered before `bakery` — the inventory bridge's real product-category
-  // taxonomy has a combined "Dairy & Bakery" category (confirmed live: milk/butter products are
-  // filed under it), which contains both words as substrings. There's no objectively "correct"
-  // choice between the two for a combined category, but milk/butter reading as a croissant looked
-  // like a mismatch worth avoiding, and this ordering is what the substring-match priority below
-  // keys off for ties between two equally-valid single-word matches.
-  dairy: '🥛',
-  bakery: '🥐',
-  meat: '🥩',
-  butcher: '🥩',
-  seafood: '🐟',
-  fish: '🐟',
-  vegetables: '🥦',
-  fruits: '🍎',
-  produce: '🥬',
-  electronics: '🔌',
-  stationery: '✏️',
-  books: '📚',
-  clothing: '👕',
-  fashion: '👗',
-  footwear: '👟',
-  hardware: '🔧',
-  general: '🏪',
-  'general store': '🏪',
-  restaurant: '🍽️',
-  food: '🍽️',
-  cafe: '☕',
-  bar: '🍹',
-  sweets: '🍬',
-  confectionery: '🍬',
-  pet: '🐾',
-  petstore: '🐾',
-  'pet store': '🐾',
-  beauty: '💄',
-  cosmetics: '💄',
-  toys: '🧸',
-  gifts: '🎁',
-  flowers: '💐',
-  florist: '💐',
-  liquor: '🍾',
-  wine: '🍷',
-}
+// Order matters: the first word found at the start of a word in the name wins.
+const CATEGORY_ICONS: Array<[string, string]> = [
+  ['pharmacy', '💊'],
+  ['chemist', '💊'],
+  ['medical', '💊'],
+  ['medicine', '💊'],
+  ['first aid', '🩹'],
+  ['wellness', '🌿'],
+  ['health', '🩺'],
+  ['vitamin', '🧪'],
+  ['personal care', '🧴'],
+  ['skin', '🧴'],
+  ['hair', '🧴'],
+  ['beauty', '💄'],
+  ['cosmetic', '💄'],
+  ['baby', '🍼'],
+  ['ice cream', '🍦'],
+  ['frozen', '🧊'],
+  ['dairy', '🥛'],
+  ['milk', '🥛'],
+  ['egg', '🥚'],
+  ['bread', '🍞'],
+  ['cake', '🎂'],
+  ['bakery', '🥐'],
+  ['biscuit', '🍪'],
+  ['snack', '🍿'],
+  ['namkeen', '🍿'],
+  ['sweet', '🍬'],
+  ['confectionery', '🍬'],
+  ['chocolate', '🍫'],
+  ['beverage', '🥤'],
+  ['drink', '🥤'],
+  ['juice', '🧃'],
+  ['tea', '🍵'],
+  ['coffee', '☕'],
+  ['cafe', '☕'],
+  ['staple', '🌾'],
+  ['grain', '🌾'],
+  ['rice', '🍚'],
+  ['atta', '🌾'],
+  ['flour', '🌾'],
+  ['dal', '🍛'],
+  ['pulse', '🍛'],
+  ['oil', '🌻'],
+  ['ghee', '🧈'],
+  ['spice', '🌶️'],
+  ['masala', '🌶️'],
+  ['vegetable', '🥦'],
+  ['dry fruit', '🥜'],
+  ['fruit', '🍎'],
+  ['produce', '🥬'],
+  ['meat', '🥩'],
+  ['butcher', '🥩'],
+  ['chicken', '🍗'],
+  ['seafood', '🐟'],
+  ['fish', '🐟'],
+  ['household', '🧽'],
+  ['cleaning', '🧹'],
+  ['detergent', '🧼'],
+  ['home care', '🧽'],
+  ['pooja', '🪔'],
+  ['electronic', '🔌'],
+  ['mobile', '📱'],
+  ['stationery', '✏️'],
+  ['book', '📚'],
+  ['clothing', '👕'],
+  ['fashion', '👗'],
+  ['footwear', '👟'],
+  ['hardware', '🔧'],
+  ['restaurant', '🍽️'],
+  ['food', '🍽️'],
+  ['bar', '🍹'],
+  ['pet', '🐾'],
+  ['toy', '🧸'],
+  ['gift', '🎁'],
+  ['flower', '💐'],
+  ['florist', '💐'],
+  ['liquor', '🍾'],
+  ['wine', '🍷'],
+  ['supermarket', '🛒'],
+  ['grocer', '🛒'],
+  ['kirana', '🛒'],
+  ['general', '🏪'],
+  ['paneer', '🧀'],
+  ['cheese', '🧀'],
+  ['curd', '🥣'],
+  ['yogurt', '🥣'],
+  ['butter', '🧈'],
+  ['vanaspati', '🧈'],
+  ['salt', '🧂'],
+  ['sugar', '🍯'],
+  ['honey', '🍯'],
+  ['poha', '🌾'],
+  ['millet', '🌾'],
+  ['makhana', '🥜'],
+  ['nut', '🥜'],
+  ['noodle', '🍜'],
+  ['pasta', '🍝'],
+  ['vermicelli', '🍝'],
+  ['instant mix', '🍛'],
+  ['ready to', '🍛'],
+  ['soup', '🍲'],
+  ['cereal', '🥣'],
+  ['oat', '🥣'],
+  ['cookie', '🍪'],
+  ['rusk', '🍞'],
+  ['khari', '🥐'],
+  ['chips', '🍟'],
+  ['papad', '🥨'],
+  ['khakhra', '🥨'],
+  ['toffee', '🍬'],
+  ['candy', '🍬'],
+  ['mouth freshener', '🌿'],
+  ['baking', '🧁'],
+  ['dessert', '🍮'],
+  ['sauce', '🥫'],
+  ['ketchup', '🥫'],
+  ['mayonnaise', '🥫'],
+  ['jam', '🍓'],
+  ['pickle', '🥒'],
+  ['chutney', '🥒'],
+  ['cough', '🤧'],
+  ['digestive', '🌿'],
+  ['ors', '💧'],
+  ['antiseptic', '🧴'],
+  ['hygiene', '🧼'],
+  ['sanitary', '🌸'],
+  ['soap', '🧼'],
+  ['handwash', '🧼'],
+  ['shampoo', '🧴'],
+  ['toothpaste', '🦷'],
+  ['oral', '🦷'],
+  ['face', '🧴'],
+  ['lotion', '🧴'],
+  ['talcum', '🧴'],
+  ['deodorant', '🌸'],
+  ['perfume', '🌸'],
+  ['shaving', '🧔'],
+  ['diaper', '👶'],
+  ['dishwash', '🧽'],
+  ['floor', '🧹'],
+  ['toilet', '🧹'],
+  ['mosquito', '🦟'],
+  ['insect', '🦟'],
+  ['air freshener', '🌸'],
+  ['home needs', '🧺'],
+  ['agarbatti', '🪔'],
+]
 
-const fallbackIcon = '🏬'
+const FALLBACK_ICON = '🏬'
 
 export function getCategoryIcon(category: string | null | undefined): string {
-  if (!category) {
-    return fallbackIcon
-  }
+  const name = category?.trim().toLowerCase()
+  if (!name) return FALLBACK_ICON
 
-  const normalized = category.trim().toLowerCase()
-  const exactMatch = categoryIconMap[normalized]
+  const exact = CATEGORY_ICONS.find(([word]) => word === name)
+  if (exact) return exact[1]
 
-  if (exactMatch) {
-    return exactMatch
-  }
-
-  // UI polish pass: this map was built for the flat, single-word `Shop.category` (shop-type)
-  // string, so it only ever did an exact match — fine for shops, but product-level categories
-  // (e.g. "Dairy & Bakery", "Staples & Grains" from the inventory bridge's own category taxonomy)
-  // almost never match a whole key exactly, so every product fell back to the same generic
-  // storefront icon regardless of what it actually was (`ProductImage.tsx`'s fallback, used across
-  // the home trending rail, search results, and cart). A substring check against each known key
-  // gives products real per-category icon variety (a bakery item now gets 🥐, not 🏬) without a
-  // second, duplicate icon map to maintain. Multi-word phrases ("pet store", "general store") are
-  // checked before single-word keys so a more specific compound key wins over a shorter substring
-  // it happens to contain (e.g. "pet"); among same-specificity single-word keys, whichever is
-  // defined earlier in the map above wins (a stable sort preserves that — see e.g. `dairy` being
-  // deliberately ordered before `bakery` for the "Dairy & Bakery" combined category case).
-  const sortedKeys = Object.keys(categoryIconMap).sort(
-    (a, b) => (b.includes(' ') ? 1 : 0) - (a.includes(' ') ? 1 : 0),
-  )
-  const substringMatch = sortedKeys.find((key) => normalized.includes(key))
-
-  return substringMatch ? categoryIconMap[substringMatch] : fallbackIcon
+  // Word starts only: "oil" must not hit "toiletries".
+  const found = CATEGORY_ICONS.find(([word]) => {
+    const at = name.indexOf(word)
+    return at === 0 || (at > 0 && !/[a-z]/.test(name[at - 1]))
+  })
+  return found?.[1] ?? FALLBACK_ICON
 }

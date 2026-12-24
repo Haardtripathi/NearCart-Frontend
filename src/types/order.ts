@@ -231,6 +231,13 @@ export interface Order {
     | { state: 'AVAILABLE' | 'ADDING'; secondsLeft: number }
     | { state: 'ADDED'; addedTotal: number }
     | null
+  /** Order detail only: the customer's other orders the same driver brings along, and the cash for
+   *  all of them together (null once there is nothing left to add up). */
+  sameTrip?: {
+    orders: Array<{ id: string; orderNumber: string; shopName: string; status: OrderStatus; totalAmount: number }>
+    cashToPay: number | null
+    ordersToPay: number
+  } | null
   /** Set by `POST /orders/:id/partial-response` when the shop had already closed or moved the
    *  order, so the answer changed nothing. */
   responseIgnored?: boolean

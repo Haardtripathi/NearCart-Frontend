@@ -671,7 +671,7 @@ function OrderDetails({ orderId }: { orderId: string }) {
                     "{order.notes}"
                   </div>
                 )}
-                {order.deliverySpeed === 'SAVER' || order.combinedDelivery ? (
+                {order.deliverySpeed === 'SAVER' || (order.combinedDelivery && !order.sameTrip) ? (
                   <div className="flex flex-wrap gap-2">
                     {order.deliverySpeed === 'SAVER' ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
@@ -679,7 +679,7 @@ function OrderDetails({ orderId }: { orderId: string }) {
                         {(order.saverDiscount ?? 0) > 0 ? ` · saved ${formatCurrency(order.saverDiscount ?? 0)}` : ''}
                       </span>
                     ) : null}
-                    {order.combinedDelivery ? (
+                    {order.combinedDelivery && !order.sameTrip ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-nearkart-50 px-3 py-1 text-[11px] font-bold text-nearkart-700">
                         🛵 One trip with your other shop&apos;s order
                       </span>
@@ -768,6 +768,35 @@ function OrderDetails({ orderId }: { orderId: string }) {
                     <span className="text-lg font-bold">{formatCurrency(order.totalAmount)}</span>
                   </div>
                 </div>
+                {order.sameTrip ? (
+                  <div className="space-y-3 rounded-xl border border-ink-100 p-4">
+                    <p className="text-xs font-bold text-ink-900">Comes with this order</p>
+                    {order.sameTrip.orders.map((other) => (
+                      <Link
+                        key={other.id}
+                        to={`/orders/${other.id}`}
+                        className="flex items-center justify-between gap-3 text-xs hover:underline"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-bold text-ink-900">{other.shopName}</span>
+                          <span className="text-ink-400">
+                            {ORDER_STATUS_LABELS[other.status]} · {formatCurrency(other.totalAmount)}
+                          </span>
+                        </span>
+                        <span aria-hidden>›</span>
+                      </Link>
+                    ))}
+                    {order.sameTrip.cashToPay != null ? (
+                      <div className="flex items-center justify-between gap-3 border-t border-ink-100 pt-3 text-xs font-bold text-ink-900">
+                        <span>
+                          Cash to keep ready for{' '}
+                          {order.sameTrip.ordersToPay === 2 ? 'both orders' : `all ${order.sameTrip.ordersToPay} orders`}
+                        </span>
+                        <span className="text-base">{formatCurrency(order.sameTrip.cashToPay)}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
                 {/* LOYALTY DISABLED 2026-09-26 (owner): rewards are off for now — uncomment to bring back.
                 {order.loyaltyPointsEarned != null ? (
                   <div className="flex items-center justify-between rounded-xl bg-amber-50 px-4 py-3 text-xs">
