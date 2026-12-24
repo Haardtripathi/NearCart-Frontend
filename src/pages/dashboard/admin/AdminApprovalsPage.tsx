@@ -123,6 +123,17 @@ export function AdminApprovalsPage() {
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="space-y-3">
                         <div>
+                          {approval.shop.logoImageUrl ? (
+                            <a href={approval.shop.logoImageUrl} rel="noreferrer" target="_blank">
+                              <img
+                                alt={`Shop front of ${approval.shop.name}`}
+                                className="mb-4 h-44 w-full max-w-sm rounded-2xl object-cover"
+                                src={approval.shop.logoImageUrl}
+                              />
+                            </a>
+                          ) : (
+                            <p className="mb-4 text-sm font-semibold text-accent-700">No shop photo yet</p>
+                          )}
                           <p className="font-display text-2xl text-ink-900">
                             {approval.shop.name}
                           </p>
