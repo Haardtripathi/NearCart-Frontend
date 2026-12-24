@@ -198,8 +198,8 @@ export function ShopsPage() {
   const isListed = (entry: ShopEntry) => entry.isShopMatch
   const nearCards = delivering.filter(isListed)
   const farCards = visible.filter((entry) => !canDeliverHere(entry.shop) && isListed(entry))
-  // Only for one word: a shop's own search looks for several words as one piece of text.
-  const moreAtShops = search.includes(' ') ? [] : visible.flatMap(({ shop, matches }) => {
+  const correctedQuery = search ? (products.value?.meta.correctedQuery ?? null) : null
+  const moreAtShops = visible.flatMap(({ shop, matches }) => {
     const hidden = (products.value?.meta.perShopTotals?.[shop.id] ?? 0) - matches.length
     return matches.length > 0 && hidden > 0 ? [{ shop, hidden }] : []
   })
@@ -284,6 +284,9 @@ export function ShopsPage() {
         onClear={clearFilters}
       />
 
+      {correctedQuery && !isLoading ? (
+        <Notice>{`Nothing found for “${search}”, so these are results for “${correctedQuery}”.`}</Notice>
+      ) : null}
       {wantsMap && isMapUnavailable ? <Notice>The map can’t load right now, so here is the list.</Notice> : null}
       {shops.error ? <Notice onRetry={shops.retry}>{shops.error}</Notice> : null}
       {products.error && !shops.error ? <Notice onRetry={products.retry}>{products.error}</Notice> : null}
@@ -356,7 +359,7 @@ export function ShopsPage() {
                     <Link
                       className="rounded-full bg-nearkart-50 px-4 py-2 text-sm font-semibold text-nearkart-700 transition hover:bg-nearkart-100"
                       key={shop.id}
-                      to={`/shops/${shop.slug}?search=${encodeURIComponent(search)}&inStock=1`}
+                      to={`/shops/${shop.slug}?search=${encodeURIComponent(correctedQuery ?? search)}&inStock=1`}
                     >
                       +{hidden} more at {shop.name} →
                     </Link>

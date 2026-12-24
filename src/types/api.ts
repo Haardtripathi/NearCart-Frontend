@@ -342,6 +342,8 @@ export interface PublicSearchResponse {
     // Shop id -> how many items that shop matched in total. Each shop contributes at most a few
     // items to `items`, so a shop with more matches than shown can link to its own search.
     perShopTotals?: Record<string, number>
+    // What was searched for instead, when nothing matched as typed ("colgte" -> "colgate").
+    correctedQuery?: string | null
     // Shops eligible for this search; `shopsSearched` is how many were actually fanned out to.
     shopsTotal?: number
     shopsSearched: number
