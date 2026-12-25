@@ -369,7 +369,15 @@ export function ShopDetailsPage() {
               already used on the shop card/checkout badges for this exact state) reads as a real
               headline instead of restating the sentence below it. */}
           <p className="font-semibold">{shop ? getShopOpenLabel(shop) : ''}</p>
-          <p className="mt-1">{todayStatusMessage}</p>
+          {/* The label already says until when; then the shop's usual hours are the useful second line. */}
+          <p className="mt-1">
+            {shop?.openNote && todayStatusMessage.startsWith(shop.openNote)
+              ? [
+                  shop.todayStatus === 'CLOSED' && shop.todayStatusReason ? `${shop.todayStatusReason}.` : '',
+                  shop.hoursText ? `Hours: ${shop.hoursText}.` : '',
+                ].filter(Boolean).join(' ')
+              : todayStatusMessage}
+          </p>
         </section>
       ) : null}
 

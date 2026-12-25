@@ -89,6 +89,10 @@ export interface PublicShopSummary {
   todayStatus: ShopTodayStatus
   /** Only meaningful when `todayStatus === 'CLOSED'`, e.g. "Holiday". */
   todayStatusReason: string | null
+  /** Why customers can't order now and until when: "Break till 4:00 PM". Null while open. */
+  openNote?: string | null
+  /** "7:00 AM – 10:00 PM, break 1:00 PM – 4:00 PM, closed on Sundays". */
+  hoursText?: string | null
   /**
    * Straight-line distance from the caller's `lat`/`lng` query params to this shop, in km
    * (1 decimal place). Only present when the request included `lat`/`lng` — omitted entirely

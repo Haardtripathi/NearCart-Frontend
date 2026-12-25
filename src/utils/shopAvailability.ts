@@ -57,7 +57,7 @@ export function getTodayStatusMessage(shop: {
 
 type ShopOpenFields = Pick<
   PublicShopSummary,
-  'isOpenNow' | 'openingTime' | 'todayStatus' | 'todayStatusReason'
+  'isOpenNow' | 'openingTime' | 'todayStatus' | 'todayStatusReason' | 'openNote'
 >
 
 function isOutsideHours(shop: ShopOpenFields): boolean {
@@ -71,10 +71,13 @@ export function isShopTakingOrders(shop: ShopOpenFields): boolean {
 }
 
 export function getShopOpenLabel(shop: ShopOpenFields): string {
-  return isOutsideHours(shop) ? 'Closed now' : getTodayStatusLabel(shop.todayStatus)
+  return shop.openNote ? shop.openNote : isOutsideHours(shop) ? 'Closed now' : getTodayStatusLabel(shop.todayStatus)
 }
 
 export function getShopOpenMessage(shop: ShopOpenFields): string | null {
+  // "Closed today (Holiday)" says more than the note, unless it stays closed for longer.
+  if (shop.openNote && shop.openNote !== 'Closed today') return `${shop.openNote}.`
+
   if (!isOutsideHours(shop)) {
     return getTodayStatusMessage(shop)
   }
