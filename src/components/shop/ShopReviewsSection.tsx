@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { getShopReviews } from '@/api/shops'
+import { ReportReview } from '@/components/shop/ReportReview'
 import { StarRating } from '@/components/StarRating'
 import type { PublicShopReview } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/api'
@@ -131,6 +132,7 @@ export function ShopReviewsSection({ shopId }: ShopReviewsSectionProps) {
               <p className="mt-1 text-sm leading-relaxed text-ink-600">{review.shopReply}</p>
             </div>
           ) : null}
+          {review.comment || review.shopReply ? <ReportReview reviewId={review.id} /> : null}
         </article>
       ))}
 

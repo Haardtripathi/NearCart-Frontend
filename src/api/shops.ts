@@ -109,6 +109,12 @@ export async function getShopReviews(
   return data
 }
 
+export type ReviewReportReason = 'RUDE' | 'PRIVATE' | 'NOT_TRUE' | 'OTHER'
+
+export async function reportReview(reviewId: string, reason: ReviewReportReason) {
+  await httpClient.post(`/reviews/${encodeURIComponent(reviewId)}/report`, { reason })
+}
+
 export async function getShopCategories(query: { lat?: number; lng?: number } = {}) {
   const { data } = await httpClient.get<PublicShopCategoriesResponse>(
     '/public/categories',
