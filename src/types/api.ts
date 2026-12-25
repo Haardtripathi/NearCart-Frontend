@@ -115,10 +115,12 @@ export interface PublicShopSummary {
 
 export interface PublicShopDetail extends PublicShopSummary {
   phone: string
-  email: string | null
   addressLine1: string
   addressLine2: string | null
   pincode: string
+  /** Food licence and GST number, when the shop filled them in. */
+  fssaiNumber?: string | null
+  gstin?: string | null
   serviceRadiusKm: number | null
   /** `null` until the shop has at least one review. */
   averageRating: number | null

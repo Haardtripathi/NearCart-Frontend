@@ -25,8 +25,19 @@ export interface AdminApprovalItem {
   }
 }
 
+/** A shop customers already see, with a new name or address that waits for the admin. */
+export interface AdminShopChange {
+  shop: ManagedShop
+  details: {
+    name?: string
+    address?: { addressLine1: string; addressLine2: string | null; city: string; pincode: string; latitude: number; longitude: number }
+  }
+}
+
 export interface AdminApprovalsResponse {
   items: AdminApprovalItem[]
+  /** Missing on an older backend. */
+  changes?: AdminShopChange[]
   meta: ApiMeta & PagedListMeta & {
     total: number
   }

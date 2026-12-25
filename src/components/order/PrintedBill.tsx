@@ -15,6 +15,8 @@ export function PrintedBill({ order }: { order: Order }) {
     <div className="hidden text-sm text-black print:block">
       <h1 className="text-xl font-bold">{order.shopName}</h1>
       <p>Ordered with NearCart</p>
+      {order.seller?.fssaiNumber ? <p>Food licence (FSSAI): {order.seller.fssaiNumber}</p> : null}
+      {order.seller?.gstin ? <p>GST number: {order.seller.gstin}</p> : null}
       <p className="mt-4">
         Order {order.orderNumber}, {formatDateTime(order.placedAt)}
       </p>

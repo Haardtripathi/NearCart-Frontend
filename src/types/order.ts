@@ -243,6 +243,8 @@ export interface Order {
   /** Order detail only: cancellable because it has waited too long for a driver or to be packed. */
   cancelReason?: 'NO_DRIVER' | 'NOT_PACKED' | 'ITEMS_MISSING'
   /** Order detail only: what the shop found missing after it accepted. The order is already smaller. */
+  /** For the bill. */
+  seller?: { fssaiNumber: string | null; gstin: string | null }
   takenOff?: {
     items: Array<{ itemId: string; name: string; variantName: string | null; fromQuantity: number; toQuantity: number }>
     amountPayable: number | null

@@ -42,6 +42,11 @@ export async function updateShopApproval(
   return data
 }
 
+/** An approved shop's new name or address: customers see it after "Approve". */
+export async function decideShopDetails(shopId: string, approvalStatus: Exclude<ShopApprovalStatus, 'PENDING'>) {
+  await httpClient.patch(`/admin/shops/${shopId}/details`, { approvalStatus })
+}
+
 export async function getAdminShops(query: AdminListQuery = {}) {
   const { data } = await httpClient.get<AdminShopsResponse>('/admin/shops', { params: query })
 

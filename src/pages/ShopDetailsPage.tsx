@@ -538,6 +538,12 @@ export function ShopDetailsPage() {
             <div className="space-y-6">
               <h3 className="font-display text-xl font-bold text-ink-900">Customer reviews</h3>
               <ShopReviewsSection shopId={shop.id} />
+              <section className="space-y-1 text-sm text-ink-500">
+                <h3 className="font-display text-xl font-bold text-ink-900">About this shop</h3>
+                <p>{[shop.addressLine1, shop.addressLine2, shop.area, shop.city, shop.pincode].filter(Boolean).join(', ')}</p>
+                {shop.fssaiNumber ? <p>Food licence (FSSAI): {shop.fssaiNumber}</p> : null}
+                {shop.gstin ? <p>GST number: {shop.gstin}</p> : null}
+              </section>
             </div>
           ) : null}
         </div>
