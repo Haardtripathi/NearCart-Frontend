@@ -8,7 +8,7 @@ import { ShopImage } from '@/components/shop/ShopImage'
 import type { PublicShopSummary } from '@/types/api'
 import { getCategoryIcon } from '@/utils/categoryIcons'
 import { formatEtaRange, getEtaTone, getNoDeliveryLabel } from '@/utils/deliveryEta'
-import { getShopOpenLabel, getShopOpenMessage, getTodayStatusTone, isShopTakingOrders } from '@/utils/shopAvailability'
+import { canOrderFrom, getLaterLabel, getShopOpenLabel, getShopOpenMessage, getTodayStatusTone, isShopTakingOrders } from '@/utils/shopAvailability'
 import { canDeliverHere, getShownEta, getShownFee } from '@/utils/shopFilters'
 
 interface ShopCardProps {
@@ -21,7 +21,10 @@ export function ShopCard({ shop }: ShopCardProps) {
   const todayStatusMessage = canDeliver ? getShopOpenMessage(shop) : null
   const eta = getShownEta(shop)
   const fee = getShownFee(shop)
+  const canOrder = canDeliver && canOrderFrom(shop)
+  const later = canDeliver ? getLaterLabel(shop) : null
   const distanceAndFee = [
+    later,
     shop.distanceKm != null ? `${shop.distanceKm} km` : null,
     fee != null ? `₹${fee} delivery` : null,
   ].filter(Boolean).join(' · ')
@@ -29,9 +32,9 @@ export function ShopCard({ shop }: ShopCardProps) {
 
   return (
     <motion.article
-      className={`group relative flex h-full flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-[var(--shadow-card)] ${isOpenToday ? '' : 'opacity-80'}`}
+      className={`group relative flex h-full flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-[var(--shadow-card)] ${canOrder ? '' : 'opacity-80'}`}
       transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-      whileHover={isOpenToday && !prefersReducedMotion ? { y: -6, boxShadow: '0 18px 40px -18px rgba(28, 20, 10, 0.28)' } : undefined}
+      whileHover={canOrder && !prefersReducedMotion ? { y: -6, boxShadow: '0 18px 40px -18px rgba(28, 20, 10, 0.28)' } : undefined}
     >
       <div className="relative h-36 w-full">
         <ShopImage
@@ -107,13 +110,13 @@ export function ShopCard({ shop }: ShopCardProps) {
         )}
 
         <Link
-          className={`mt-auto flex h-11 items-center justify-center rounded-xl px-6 text-sm font-bold shadow-md transition active:scale-95 ${isOpenToday
+          className={`mt-auto flex h-11 items-center justify-center rounded-xl px-6 text-sm font-bold shadow-md transition active:scale-95 ${canOrder
               ? 'bg-nearkart-600 text-white shadow-nearkart-600/10 hover:bg-nearkart-700'
               : 'bg-ink-50 text-ink-500 shadow-none hover:bg-ink-100'
             }`}
           to={`/shops/${shop.slug}`}
         >
-          {isOpenToday ? 'Open Shop' : 'View Shop'}
+          {isOpenToday ? 'Open Shop' : canOrder ? 'Order for later' : 'View Shop'}
         </Link>
       </div>
     </motion.article>

@@ -17,10 +17,11 @@ import { getShopCartSubtotal, useCartStore, useShopCart, useShopCarts } from '@/
 import type { PublicCatalogProduct, PublicCatalogVariant, PublicShopDetail } from '@/types/api'
 import type { CartItem } from '@/types/cart'
 import { formatEtaRange, getEtaTone, getNoDeliveryLabel } from '@/utils/deliveryEta'
+import { fromText } from '@/utils/deliveryWindow'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { packSizeLabel } from '@/utils/packSize'
 import { appendUniqueBy } from '@/utils/pagedList'
-import { getShopOpenLabel, getShopOpenMessage, isShopTakingOrders } from '@/utils/shopAvailability'
+import { canOrderFrom, getShopOpenLabel, getShopOpenMessage } from '@/utils/shopAvailability'
 import { canDeliverHere, getShownEta, getShownFee } from '@/utils/shopFilters'
 
 type CatalogSort =
@@ -283,7 +284,7 @@ export function ShopDetailsPage() {
   const cartSubtotal = getShopCartSubtotal(shopCart)
   // A shop opened from the grey "Too far to deliver" pins can be browsed, not ordered from.
   const canDeliver = shop ? canDeliverHere(shop) : true
-  const canOrder = shop ? canDeliver && isShopTakingOrders(shop) : true
+  const canOrder = shop ? canDeliver && canOrderFrom(shop) : true
   const blockedLabel = shop ? (canDeliver ? getShopOpenLabel(shop) : getNoDeliveryLabel(shop)) : undefined
   const todayStatusMessage = shop && canDeliver ? getShopOpenMessage(shop) : null
   const eta = shop ? getShownEta(shop) : null
@@ -369,6 +370,9 @@ export function ShopDetailsPage() {
               already used on the shop card/checkout badges for this exact state) reads as a real
               headline instead of restating the sentence below it. */}
           <p className="font-semibold">{shop ? getShopOpenLabel(shop) : ''}</p>
+          {shop?.laterFrom ? (
+            <p className="mt-1 font-semibold">Order now and get it {fromText(shop.laterFrom)}.</p>
+          ) : null}
           {/* The label already says until when; then the shop's usual hours are the useful second line. */}
           <p className="mt-1">
             {shop?.openNote && todayStatusMessage.startsWith(shop.openNote)

@@ -1,3 +1,5 @@
+import type { DeliverySlot } from '@/utils/deliveryWindow'
+
 export interface ApiMeta {
   timestamp: string
 }
@@ -93,6 +95,8 @@ export interface PublicShopSummary {
   openNote?: string | null
   /** "7:00 AM – 10:00 PM, break 1:00 PM – 4:00 PM, closed on Sundays". */
   hoursText?: string | null
+  /** Closed now, but it takes orders for later: the first hour it can deliver. */
+  laterFrom?: string | null
   /**
    * Straight-line distance from the caller's `lat`/`lng` query params to this shop, in km
    * (1 decimal place). Only present when the request included `lat`/`lng` — omitted entirely
@@ -127,6 +131,9 @@ export interface PublicShopReview {
   comment: string | null
   createdAt: string
   reviewerName: string
+  /** What the shop answered. */
+  shopReply?: string | null
+  shopRepliedAt?: string | null
 }
 
 export interface PublicShopReviewsResponse {
@@ -317,11 +324,24 @@ export interface PublicCartValidationResponse {
       changedPriceCount: number
     }
     inventory: PublicCatalogResponse['inventory']
+    /** Only when asked with `forLater`: the hours this shop can deliver in. */
+    deliverySlots?: DeliverySlot[]
   }
   meta: ApiMeta & {
     source: string
   }
 }
+
+/** What NearCart tells customers at a place right now: heavy rain, a curfew. */
+export interface ServiceNotice {
+  id: string
+  title: string
+  message: string
+  /** New orders to this place aren't taken until it ends. */
+  pausesOrders: boolean
+  endsAt: string
+}
+
 export interface PublicShopCategorySummary {
   category: string
   shopCount: number

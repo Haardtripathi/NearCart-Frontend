@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import brandMark from '@/assets/nearkart-mark.svg'
+import { LegalNote } from '@/components/auth/LegalNote'
 
 interface AuthPageShellProps {
   eyebrow: string
@@ -91,9 +92,7 @@ export function AuthPageShell({
             </div>
           </div>
 
-          <p className="mt-8 px-4 text-center text-[10px] font-medium leading-relaxed text-ink-400 sm:px-10">
-            By continuing, you agree to NearCart's Terms of Service and Privacy Policy. All transactions are secure and encrypted.
-          </p>
+          <LegalNote />
         </section>
       </div>
     </div>

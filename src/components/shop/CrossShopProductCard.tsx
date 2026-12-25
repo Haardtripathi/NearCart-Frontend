@@ -14,7 +14,7 @@ import type {
 import type { CartItem } from '@/types/cart'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { packSizeLabel } from '@/utils/packSize'
-import { getShopOpenLabel, isShopTakingOrders } from '@/utils/shopAvailability'
+import { canOrderFrom, getLaterLabel, getShopOpenLabel } from '@/utils/shopAvailability'
 
 interface CrossShopProductCardProps {
   product: PublicSearchResultItem
@@ -78,7 +78,7 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
   const showMrp = (product.mrp ?? 0) > product.price
   const isOutOfStock = product.stockStatus === 'OUT_OF_STOCK'
   const hasMultipleVariants = product.hasVariants && product.variantCount > 1
-  const orderingDisabled = !isShopTakingOrders(product.shop)
+  const orderingDisabled = !canOrderFrom(product.shop)
 
   const productCartItems = items.filter((item) => item.productId === product.id)
   const defaultCartItem = productCartItems.find(
@@ -141,6 +141,10 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
             </div>
           ) : null}
         </div>
+
+        {getLaterLabel(product.shop) ? (
+          <p className="mt-1 text-xs font-semibold text-amber-800">{getLaterLabel(product.shop)}</p>
+        ) : null}
 
         <div className="mt-3">
           {orderingDisabled ? (

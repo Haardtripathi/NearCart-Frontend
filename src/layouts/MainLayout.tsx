@@ -6,11 +6,13 @@ import brandMark from '@/assets/nearkart-mark.svg'
 import { ViewCartBar } from '@/components/cart/ViewCartBar'
 import { VerifyEmailBanner } from '@/components/auth/VerifyEmailBanner'
 import { LocationBar } from '@/components/location/LocationBar'
+import { NoticeBanner } from '@/components/shared/NoticeBanner'
 import { PageTransition } from '@/components/shared/PageTransition'
 import { HeaderSearchBar } from '@/components/search/HeaderSearchBar'
 import { primaryNavigation } from '@/routes/navigation'
 import { useAuthStore } from '@/store/authStore'
 import { useCartStore } from '@/store/cartStore'
+import { legalPageUrl } from '@/utils/legalPages'
 import { formatRoleLabel } from '@/utils/auth'
 
 const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
@@ -58,7 +60,7 @@ export function MainLayout() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-ink-100/60 bg-[rgba(255,251,247,0.88)] backdrop-blur-xl transition-all">
+      <header className="print:hidden sticky top-0 z-20 border-b border-ink-100/60 bg-[rgba(255,251,247,0.88)] backdrop-blur-xl transition-all">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3 lg:flex-nowrap lg:gap-3 sm:px-8 lg:px-10">
           <NavLink className="flex items-center gap-3 transition-transform hover:scale-[1.02]" to="/">
             <img
@@ -250,12 +252,13 @@ export function MainLayout() {
 
       <main className="mx-auto w-full max-w-7xl px-6 py-10 sm:px-8 sm:py-12 lg:px-10 lg:py-16">
         <VerifyEmailBanner />
+        <NoticeBanner />
         <PageTransition />
       </main>
 
       <ViewCartBar />
 
-      <footer className="mt-auto border-t border-ink-100 bg-white transition-colors">
+      <footer className="mt-auto print:hidden border-t border-ink-100 bg-white transition-colors">
         <div className="mx-auto w-full max-w-7xl px-6 py-8 sm:px-8 sm:py-10 lg:px-10">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
@@ -265,7 +268,6 @@ export function MainLayout() {
                 <p className="text-sm text-ink-500">Order from shops in your neighbourhood.</p>
               </div>
             </div>
-            {/* Only pages that exist — add Help, Privacy and Terms here once they do. */}
             <nav aria-label="Footer" className="flex flex-wrap gap-x-6 text-sm font-semibold text-ink-600">
               <Link className="py-2 transition hover:text-nearkart-600" to="/shops">Browse shops</Link>
               {user ? null : (
@@ -277,6 +279,8 @@ export function MainLayout() {
               {!user || user.role === 'CUSTOMER' ? (
                 <Link className="py-2 transition hover:text-nearkart-600" to="/delete-account">Delete my account</Link>
               ) : null}
+              <a className="py-2 transition hover:text-nearkart-600" href={legalPageUrl('terms')} rel="noreferrer" target="_blank">Terms</a>
+              <a className="py-2 transition hover:text-nearkart-600" href={legalPageUrl('privacy')} rel="noreferrer" target="_blank">Privacy policy</a>
             </nav>
           </div>
           <p className="mt-6 border-t border-ink-50 pt-6 text-xs font-medium text-ink-400">

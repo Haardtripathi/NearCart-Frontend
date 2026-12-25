@@ -7,16 +7,20 @@ import { Country, State, City } from 'country-state-city'
 import { getCustomerAddresses, getCustomerLoyalty, getCustomerProfile /* , validateCoupon — COUPONS DISABLED 2026-09-26 (owner) */ } from '@/api/customer'
 import { getCheckoutRequest, OrderAnswerLostError, placeOrder } from '@/api/orders'
 import { validateCart } from '@/api/shops'
+import { DeliveryTimeSection } from '@/components/checkout/DeliveryTimeSection'
+import { OptionChips } from '@/components/checkout/OptionChips'
 import { AddressMapPicker } from '@/components/location/AddressMapPicker'
 import type { PickedLocation } from '@/components/location/AddressMapPicker'
 import { PageHeader } from '@/components/PageHeader'
+import { useServiceNotices } from '@/hooks/useServiceNotices'
 import { useAddressStore } from '@/store/addressStore'
 import { useAuthStore } from '@/store/authStore'
 import { useCartStore, useShopCarts } from '@/store/cartStore'
-import type { DeliverySpeed, PublicCartValidationResponse, ShopTodayStatus, ValidatedCartItem } from '@/types/api'
+import type { DeliverySpeed, PublicCartValidationResponse, ValidatedCartItem } from '@/types/api'
 import type { Address } from '@/types/customer'
-import type { CheckoutFormValues, Order } from '@/types/order'
+import type { CheckoutFormValues, IfMissing, Order } from '@/types/order'
 import { getApiErrorMessage } from '@/utils/api'
+import { capitalize, commonSlots, untilText, windowText, type DeliverySlot } from '@/utils/deliveryWindow'
 import { hasDeliveryNote, QUICK_DELIVERY_NOTES, toggleDeliveryNote } from '@/utils/deliveryNotes'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { isOrderNotPlaced, itemsNotInOrder } from '@/utils/checkoutRecovery'
@@ -25,8 +29,8 @@ import { formatServiceAreaMessage, getServiceAreaErrorInfo } from '@/utils/servi
 import {
   formatShopNotOpenTodayMessage,
   getShopNotOpenTodayErrorInfo,
-  getTodayStatusLabel,
-  getTodayStatusMessage,
+  getShopOpenLabel,
+  isShopTakingOrders,
 } from '@/utils/shopAvailability'
 import { isPhotoItem, toPhotoItemPayload } from '@/utils/photoItems'
 import { formatWeatherSurchargeLabel } from '@/utils/weatherSurcharge'
@@ -47,10 +51,31 @@ const initialFormValues: CheckoutFormValues = {
   latitude: null,
   longitude: null,
   notes: '',
+  ifMissing: 'ASK',
+  paysWith: null,
   paymentMethod: 'COD',
   couponCode: '',
   useLoyaltyPoints: 0,
 }
+
+const IF_MISSING_OPTIONS: Array<{ value: IfMissing; label: string }> = [
+  { value: 'ASK', label: 'Ask me first' },
+  { value: 'SEND_REST', label: 'Send the rest' },
+]
+
+const CHANGE_OPTIONS: Array<{ value: number | null; label: string }> = [
+  { value: null, label: 'No' },
+  { value: 100, label: 'For ₹100 notes' },
+  { value: 200, label: 'For ₹200 notes' },
+  { value: 500, label: 'For ₹500 notes' },
+]
+
+const isTimeGone = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.data?.details?.code === 'DELIVERY_TIME_GONE'
+
+/** Why this shop can't bring anything right away; null when it can. */
+const closedNoteOf = (shop: PublicCartValidationResponse['item']['shop']) =>
+  isShopTakingOrders(shop) ? null : getShopOpenLabel(shop)
 
 // Bug found via real browser back/forward testing: `formValues` is plain `useState`, so it lives
 // only on this component instance. `useCartStore` is persisted (Zustand + localStorage), so the
@@ -273,8 +298,10 @@ type CheckoutCartSummary = {
   weatherSurchargeFee: number
   weatherCondition: string
   totalAmount: number
-  todayStatus: ShopTodayStatus
-  todayStatusReason: string | null
+  /** "Opens at 8:00 AM"; null while the shop takes orders for right away. */
+  closedNote: string | null
+  /** The hours this shop can deliver in. */
+  slots: DeliverySlot[]
   /** What the server actually applied — SAVER only where `saverAvailable`. */
   deliverySpeed: DeliverySpeed
   saverAvailable: boolean
@@ -290,8 +317,8 @@ function toCheckoutCartSummary(item: PublicCartValidationResponse['item']): Chec
     weatherSurchargeFee: item.summary.weatherSurchargeFee,
     weatherCondition: item.summary.weatherCondition,
     totalAmount: item.summary.totalAmount,
-    todayStatus: item.shop.todayStatus,
-    todayStatusReason: item.shop.todayStatusReason,
+    closedNote: closedNoteOf(item.shop),
+    slots: item.deliverySlots ?? [],
     deliverySpeed: item.summary.deliverySpeed ?? 'STANDARD',
     saverAvailable: item.summary.saverAvailable ?? false,
     saverDiscount: item.summary.saverDiscount ?? 0,
@@ -300,19 +327,17 @@ function toCheckoutCartSummary(item: PublicCartValidationResponse['item']): Chec
 
 /**
  * The whole basket's bill from each shop's own priced summary — only once EVERY shop is priced
- * (a partial sum would show a total nobody will be charged). The first shop that can't take orders
- * today decides `todayStatus`, so the existing "shop not open" banner/button keep working.
+ * (a partial sum would show a total nobody will be charged).
  */
 function aggregateBasketSummary(
   shopIds: string[],
   summaries: Record<string, CheckoutCartSummary>,
-): (CheckoutCartSummary & { notOpenShopName: string | null }) | null {
+): Omit<CheckoutCartSummary, 'closedNote' | 'slots'> | null {
   const parts = shopIds.map((shopId) => summaries[shopId])
   if (parts.length === 0 || parts.some((part) => !part)) {
     return null
   }
   const priced = parts as CheckoutCartSummary[]
-  const notOpen = priced.find((part) => part.todayStatus !== 'OPEN') ?? null
   const weather = priced.find((part) => part.weatherSurchargeFee > 0) ?? priced[0]!
   return {
     shopName: priced.map((part) => part.shopName).join(', '),
@@ -321,9 +346,6 @@ function aggregateBasketSummary(
     weatherSurchargeFee: priced.reduce((total, part) => total + part.weatherSurchargeFee, 0),
     weatherCondition: weather.weatherCondition,
     totalAmount: priced.reduce((total, part) => total + part.totalAmount, 0),
-    todayStatus: notOpen?.todayStatus ?? 'OPEN',
-    todayStatusReason: notOpen?.todayStatusReason ?? null,
-    notOpenShopName: notOpen?.shopName ?? null,
     deliverySpeed: priced.some((part) => part.deliverySpeed === 'SAVER') ? 'SAVER' : 'STANDARD',
     saverAvailable: priced.some((part) => part.saverAvailable),
     saverDiscount: priced.reduce((total, part) => total + (part.saverAvailable ? part.saverDiscount : 0), 0),
@@ -380,6 +402,28 @@ export function CheckoutPage() {
   )
   // Saver delivery is opt-in; Standard is the default (owner decision 2026-09-26).
   const [deliverySpeed, setDeliverySpeed] = useState<DeliverySpeed>('STANDARD')
+  // NearCart stopped new orders there for a while (heavy rain, a curfew).
+  const pause = useServiceNotices(formValues.latitude, formValues.longitude).find((notice) => notice.pausesOrders)
+  // "When do you want it?" One hour for the whole basket, so only the hours every shop can do.
+  // A closed shop, or a pause, leaves only the later hours; the first one is then set already.
+  const [wantedFrom, setWantedFrom] = useState<string | null>(null)
+  const slots = commonSlots(carts.map((cart) => shopSummaries[cart.shopId]?.slots ?? [])).filter(
+    (slot) => !pause || Date.parse(slot.from) >= Date.parse(pause.endsAt),
+  )
+  const closedShops = carts.filter((cart) => shopSummaries[cart.shopId]?.closedNote)
+  /** Closed, and no hour to offer for later either. */
+  const shutShop = closedShops.find((cart) => shopSummaries[cart.shopId]!.slots.length === 0)
+  const notNow = pause
+    ? `${pause.title}: no deliveries until ${untilText(pause.endsAt)}. ${pause.message}`
+    : closedShops.length > 0
+      ? `${closedShops.map((cart) => `${cart.shopName}: ${shopSummaries[cart.shopId]!.closedNote}`).join('. ')}. Choose when you want it.`
+      : null
+  const chosenSlot =
+    slots.find((slot) => slot.from === wantedFrom) ?? (wantedFrom === null && notNow ? slots[0] : undefined)
+  const deliverFrom = chosenSlot?.from
+  const needsTime = !chosenSlot && (notNow !== null || wantedFrom !== null)
+  // Raised to price the basket again although nothing in it changed (a shop closed meanwhile).
+  const [validationRound, setValidationRound] = useState(0)
   // Generated once per checkout attempt (this page's lifetime) and sent with the order.
   const [checkoutGroupId] = useState(newCheckoutGroupId)
 
@@ -586,7 +630,7 @@ export function CheckoutPage() {
 
     async function runInitialCartValidation() {
       const currentCarts = cartsRef.current
-      const runKey = `${cartValidationKey}::${deliverySpeed}::${coordinatesKey}::${basketShopIds.join('|')}`
+      const runKey = `${cartValidationKey}::${deliverySpeed}::${coordinatesKey}::${basketShopIds.join('|')}::${deliverFrom ?? ''}::${validationRound}`
 
       if (currentCarts.length === 0) {
         lastValidatedCartKeyRef.current = null
@@ -607,7 +651,7 @@ export function CheckoutPage() {
       const settled = await Promise.all(
         currentCarts.map(async (cart) => {
           try {
-            const response = await validateCart({
+            const check = (forHour?: string) => validateCart({
               shopId: cart.shopId,
               items: cart.items.filter((item) => !isPhotoItem(item)).map((item) => ({
                 productId: item.productId,
@@ -624,7 +668,13 @@ export function CheckoutPage() {
               // Re-validated on every speed change so the fee and total shown are the server's own.
               deliverySpeed,
               basketShopIds,
+              forLater: true,
+              deliverFrom: forHour,
             })
+            // The hour has just passed: ask again for the hours that are left.
+            const response = await check(deliverFrom).catch((error: unknown) =>
+              isTimeGone(error) ? check() : Promise.reject(error),
+            )
             return { cart, response, error: null as unknown }
           } catch (error) {
             return { cart, response: null, error }
@@ -722,7 +772,7 @@ export function CheckoutPage() {
       // same-render dependency-unchanged case never runs this cleanup), so it's safe.
       lastValidatedCartKeyRef.current = null
     }
-  }, [cartValidationKey, coordinatesKey, deliverySpeed, replaceShopCart, basketShopIds])
+  }, [cartValidationKey, coordinatesKey, deliverySpeed, replaceShopCart, basketShopIds, deliverFrom, validationRound])
 
   // Saver is offered only when the shop supports it for this address and it actually saves money.
   const saverOffered = Boolean(cartSummary?.saverAvailable && cartSummary.saverDiscount > 0)
@@ -1004,6 +1054,8 @@ export function CheckoutPage() {
           longitude: formValues.longitude,
           deliverySpeed,
           basketShopIds,
+          forLater: true,
+          deliverFrom,
         })
 
         replaceShopCart({
@@ -1058,17 +1110,15 @@ export function CheckoutPage() {
           continue
         }
 
-        // Belt-and-braces: the backend 403s this on `POST /orders` too.
-        if (validationResponse.item.shop.todayStatus !== 'OPEN') {
+        // Belt-and-braces: the backend refuses this on `POST /orders` too.
+        const justClosed = deliverFrom ? null : closedNoteOf(validationResponse.item.shop)
+        if (justClosed) {
           failed.push({
             shopId: cart.shopId,
             shopName: cart.shopName,
-            message: `${prefix}${formatShopNotOpenTodayMessage({
-              message: 'This shop is not open today.',
-              todayStatus: validationResponse.item.shop.todayStatus,
-              reason: validationResponse.item.shop.todayStatusReason,
-            })}`,
+            message: `${cart.shopName} has just closed (${justClosed}). Check the delivery time and place the order again.`,
           })
+          setValidationRound((round) => round + 1)
           continue
         }
 
@@ -1092,6 +1142,9 @@ export function CheckoutPage() {
           latitude: formValues.latitude,
           longitude: formValues.longitude,
           notes: formValues.notes,
+          ifMissing: formValues.ifMissing,
+          paysWith: formValues.paymentMethod === 'COD' ? formValues.paysWith : null,
+          deliverFrom: deliverFrom ?? null,
           paymentMethod: formValues.paymentMethod,
           // COUPONS DISABLED 2026-09-26 (owner): no coupon is sent (the server ignores one anyway).
           couponCode: '',
@@ -1126,6 +1179,7 @@ export function CheckoutPage() {
         if (axios.isAxiosError(error) && error.response?.data?.details?.code === 'SHOP_REFUSED_ORDER') {
           useCartStore.getState().setCheckoutRequestId(cart.shopId, undefined)
         }
+        if (isTimeGone(error)) setValidationRound((round) => round + 1)
         const shopNotOpenInfo = getShopNotOpenTodayErrorInfo(error)
         const serviceAreaInfo = getServiceAreaErrorInfo(error)
         const message = shopNotOpenInfo
@@ -1216,6 +1270,10 @@ export function CheckoutPage() {
     )
   }
 
+  // The first two steps (who, where) are always there; the others depend on the basket.
+  let step = 2
+  const nextStep = () => ++step
+
   return (
     <div className="space-y-12">
       <PageHeader
@@ -1259,7 +1317,7 @@ export function CheckoutPage() {
           </motion.section>
         ) : null}
 
-        {cartSummary && cartSummary.todayStatus !== 'OPEN' ? (
+        {shutShop ? (
           <motion.section
             animate={{ opacity: 1, height: 'auto', y: 0 }}
             className="overflow-hidden rounded-[1.75rem] border border-amber-200 bg-amber-50/90 p-6 text-sm text-amber-900"
@@ -1269,17 +1327,11 @@ export function CheckoutPage() {
             transition={{ duration: prefersReducedMotion ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
             <p className="font-semibold">
-              {getTodayStatusLabel(cartSummary.todayStatus)} —{' '}
-              {carts.length > 1 && cartSummary.notOpenShopName
-                ? `${cartSummary.notOpenShopName} can't take orders right now. Remove it from your basket to order from the other shops.`
-                : "this shop can't take orders right now."}
+              {carts.length > 1
+                ? `${shutShop.shopName} can't take orders right now. Remove it from your basket to order from the other shops.`
+                : "This shop can't take orders right now."}
             </p>
-            <p className="mt-1">
-              {getTodayStatusMessage({
-                todayStatus: cartSummary.todayStatus,
-                todayStatusReason: cartSummary.todayStatusReason,
-              })}
-            </p>
+            <p className="mt-1">{shopSummaries[shutShop.shopId]!.closedNote}</p>
             <div className="mt-4">
               <Link
                 className="inline-flex rounded-full border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-800 transition hover:bg-amber-50"
@@ -1607,11 +1659,27 @@ export function CheckoutPage() {
             </div>
           </div>
 
-          {/* Section 3: Delivery speed — only when Saver is available for this shop + address. */}
+          {slots.length > 0 || notNow ? (
+            <div className="rounded-[2.5rem] border border-ink-100 bg-white p-8 sm:p-10 shadow-sm" data-testid="delivery-time">
+              <div className="mb-8 flex items-center gap-4">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-900 text-sm font-bold text-white">{nextStep()}</div>
+                <h3 className="font-display text-xl font-bold text-ink-900">When do you want it?</h3>
+              </div>
+              <DeliveryTimeSection
+                disabled={isSubmitting}
+                notNow={notNow}
+                onChange={setWantedFrom}
+                slots={slots}
+                value={deliverFrom ?? wantedFrom}
+              />
+            </div>
+          ) : null}
+
+          {/* Delivery speed — only when Saver is available for this shop + address. */}
           {saverOffered || deliverySpeed === 'SAVER' ? (
             <div className="rounded-[2.5rem] border border-ink-100 bg-white p-8 sm:p-10 shadow-sm">
               <div className="mb-8 flex items-center gap-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-900 text-sm font-bold text-white">3</div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-900 text-sm font-bold text-white">{nextStep()}</div>
                 <h3 className="font-display text-xl font-bold text-ink-900">Delivery Speed</h3>
               </div>
 
@@ -1643,7 +1711,7 @@ export function CheckoutPage() {
                       </span>
                       <span className="text-xs font-medium leading-relaxed text-ink-500">
                         {isSaver
-                          ? 'Cheaper, may take ~10 min longer — your driver may carry other orders on the way.'
+                          ? `Cheaper.${chosenSlot ? '' : ' May take about 10 min longer.'} Your driver may carry other orders on the way.`
                           : 'Delivered at the usual speed.'}
                       </span>
                     </button>
@@ -1653,11 +1721,32 @@ export function CheckoutPage() {
             </div>
           ) : null}
 
-          {/* Section 4 (3 without Saver): Payment */}
+          {/* With one single thing in the basket there is no "rest" to send. */}
+          {items.length > 1 || items.some((item) => item.quantity > 1) ? (
+            <div className="rounded-[2.5rem] border border-ink-100 bg-white p-8 sm:p-10 shadow-sm" data-testid="if-missing">
+              <div className="mb-8 flex items-center gap-4">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-900 text-sm font-bold text-white">{nextStep()}</div>
+                <h3 className="font-display text-xl font-bold text-ink-900">If something is not available</h3>
+              </div>
+              <OptionChips
+                disabled={isSubmitting}
+                hint={
+                  formValues.ifMissing === 'SEND_REST'
+                    ? 'You get what the shop has and pay only for that. If more than half is missing, we still ask you.'
+                    : 'The shop waits for your answer. Your order is cancelled if you do not answer in time.'
+                }
+                label="What should the shop do?"
+                onChange={(value) => updateField('ifMissing', value)}
+                options={IF_MISSING_OPTIONS}
+                value={formValues.ifMissing}
+              />
+            </div>
+          ) : null}
+
           <div className="rounded-[2.5rem] border border-ink-100 bg-white p-8 sm:p-10 shadow-sm">
             <div className="mb-8 flex items-center gap-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-900 text-sm font-bold text-white">
-                {saverOffered || deliverySpeed === 'SAVER' ? 4 : 3}
+                {nextStep()}
               </div>
               <h3 className="font-display text-xl font-bold text-ink-900">Payment Method</h3>
             </div>
@@ -1684,6 +1773,18 @@ export function CheckoutPage() {
                 </button>
               ))}
             </div>
+            {formValues.paymentMethod === 'COD' ? (
+              <div className="mt-6">
+                <OptionChips
+                  disabled={isSubmitting}
+                  hint={formValues.paysWith ? `Your driver brings change for ₹${formValues.paysWith} notes.` : undefined}
+                  label="Do you need change?"
+                  onChange={(value) => updateField('paysWith', value)}
+                  options={CHANGE_OPTIONS}
+                  value={formValues.paysWith}
+                />
+              </div>
+            ) : null}
           </div>
         </form>
 
@@ -1724,6 +1825,14 @@ export function CheckoutPage() {
                       </div>
                     )
                   })}
+                  {chosenSlot ? (
+                    <div className="flex justify-between gap-3 text-sm">
+                      <span className="text-ink-400">Delivery</span>
+                      <span className="text-right font-bold text-ink-900">
+                        {capitalize(windowText({ deliverFrom: chosenSlot.from, deliverUntil: chosenSlot.until }) ?? '')}
+                      </span>
+                    </div>
+                  ) : null}
                   <div className="flex justify-between text-sm">
                     <span className="text-ink-400">Subtotal</span>
                     <span className="font-bold text-ink-900">{formatCurrency(subtotal)}</span>
@@ -1976,7 +2085,7 @@ export function CheckoutPage() {
                   disabled={
                     isSubmitting ||
                     isValidatingCart ||
-                    Boolean(cartSummary && cartSummary.todayStatus !== 'OPEN')
+                    needsTime
                   }
                   form="checkout-form"
                   type="submit"
@@ -1985,10 +2094,21 @@ export function CheckoutPage() {
                     ? 'Placing Order...'
                     : isValidatingCart
                       ? 'Validating...'
-                      : cartSummary && cartSummary.todayStatus !== 'OPEN'
-                        ? getTodayStatusLabel(cartSummary.todayStatus)
+                      : chosenSlot
+                        ? 'Order for later'
                         : 'Place My Order'}
                 </button>
+                {needsTime && cartSummary && !isValidatingCart ? (
+                  <p className="text-center text-xs font-semibold leading-relaxed text-amber-800" role="alert">
+                    {pause
+                      ? `${pause.title}: no new orders until ${untilText(pause.endsAt)}. ${pause.message} Your cart stays as it is.`
+                      : shutShop
+                        ? `${shutShop.shopName} can't take orders right now.`
+                        : wantedFrom
+                          ? 'The time you chose is not available any more. Choose another one.'
+                          : 'These shops have no delivery time in common. Remove one and order from it separately.'}
+                  </p>
+                ) : null}
 
                 {user?.role === 'CUSTOMER' && carts.some((cart) => cart.checkoutRequestId) ? (
                   <button type="button" className="flex h-12 items-center justify-center rounded-xl border border-ink-100 bg-white text-sm font-bold text-ink-700" disabled={isSubmitting} onClick={() => void handleSubmit(undefined, true)}>
@@ -2009,7 +2129,7 @@ export function CheckoutPage() {
               <div className="flex gap-3">
                 <span className="text-xl">🛡️</span>
                 <p className="text-[10px] font-medium leading-relaxed text-ink-400">
-                  Checkout is safe and secure. Your order is sent directly to the local shop owner for immediate fulfillment.
+                  Checkout is safe and secure. Your order goes directly to the shop.
                 </p>
               </div>
             </div>

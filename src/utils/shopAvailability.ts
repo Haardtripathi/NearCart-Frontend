@@ -1,6 +1,7 @@
 import axios from 'axios'
 
 import type { PublicShopSummary, ShopTodayStatus } from '@/types/api'
+import { dayText } from '@/utils/deliveryWindow'
 
 /**
  * Shared badge/messaging helpers for `todayStatus` (`PublicShopSummary`,
@@ -57,7 +58,7 @@ export function getTodayStatusMessage(shop: {
 
 type ShopOpenFields = Pick<
   PublicShopSummary,
-  'isOpenNow' | 'openingTime' | 'todayStatus' | 'todayStatusReason' | 'openNote'
+  'isOpenNow' | 'openingTime' | 'todayStatus' | 'todayStatusReason' | 'openNote' | 'laterFrom'
 >
 
 function isOutsideHours(shop: ShopOpenFields): boolean {
@@ -70,6 +71,16 @@ export function isShopTakingOrders(shop: ShopOpenFields): boolean {
   return shop.todayStatus === 'OPEN' && shop.isOpenNow !== false
 }
 
+/** Now, or while it is closed for an hour later on. */
+export function canOrderFrom(shop: ShopOpenFields): boolean {
+  return isShopTakingOrders(shop) || Boolean(shop.laterFrom)
+}
+
+/** "Get it tomorrow" for a closed shop that takes orders for later, else null. */
+export function getLaterLabel(shop: { laterFrom?: string | null }): string | null {
+  return shop.laterFrom ? `Get it ${dayText(shop.laterFrom)}` : null
+}
+
 export function getShopOpenLabel(shop: ShopOpenFields): string {
   return shop.openNote ? shop.openNote : isOutsideHours(shop) ? 'Closed now' : getTodayStatusLabel(shop.todayStatus)
 }
@@ -79,6 +90,7 @@ export function getShopOpenMessage(shop: ShopOpenFields): string | null {
   if (shop.openNote && shop.openNote !== 'Closed today') return `${shop.openNote}.`
 
   if (!isOutsideHours(shop)) {
+    if (shop.todayStatus === 'PENDING_CONFIRMATION' && shop.laterFrom) return 'Not open yet. You can order for later.'
     return getTodayStatusMessage(shop)
   }
 

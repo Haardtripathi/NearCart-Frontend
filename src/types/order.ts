@@ -13,6 +13,9 @@ export type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED'
 
+/** What the shop does when something isn't there: ask first, or send what it has. */
+export type IfMissing = 'ASK' | 'SEND_REST'
+
 export interface CheckoutFormValues {
   addressId: string
   customerName: string
@@ -29,6 +32,9 @@ export interface CheckoutFormValues {
   latitude: number | null
   longitude: number | null
   notes: string
+  ifMissing: IfMissing
+  /** The notes the customer pays with, so the driver brings change. Null = has it exact. */
+  paysWith: number | null
   paymentMethod: PaymentMethod
   /** Optional promo code, resolved/re-validated authoritatively server-side inside
    *  `createOrder()` — never trust the client-previewed discount amount for the real charge. */
@@ -42,6 +48,8 @@ export interface CheckoutFormValues {
 
 export interface CreateOrderPayload extends CheckoutFormValues {
   shopId: string
+  /** The start of the hour the customer chose. Null = as soon as possible. */
+  deliverFrom?: string | null
   photoItems?: Array<{ note?: string; quantity: number; photos: string[] }>
   items: Array<
     Pick<
@@ -100,6 +108,27 @@ export interface OrderReviewSummary {
   rating: number
   comment: string | null
   createdAt: string
+  // Missing = an older server.
+  driverRating?: number | null
+  avoidDriver?: boolean
+  shopReply?: string | null
+}
+
+/** Something the shop offers in place of a missing item. */
+export interface OrderReplacement {
+  itemId: string
+  forName: string
+  name: string
+  variantName: string | null
+  size: string | null
+  brand: string | null
+  imageUrl: string | null
+  quantity: number
+  unitPrice: number
+  mrp: number | null
+  lineTotal: number
+  /** Null until the customer has answered. */
+  accepted: boolean | null
 }
 
 export type PartialFulfilmentState =
@@ -137,6 +166,8 @@ export interface OrderPartialFulfilment {
     toQuantity: number
     lineTotal: number
   }>
+  /** Not in the totals below until the customer has taken them. */
+  replacements?: OrderReplacement[]
   originalTotal: number
   proposedTotal: number
   proposedAmountPayable: number | null
@@ -166,6 +197,11 @@ export interface Order {
   latitude: number | null
   longitude: number | null
   notes: string | null
+  // Missing = an older server.
+  deliverFrom?: string | null
+  deliverUntil?: string | null
+  ifMissing?: IfMissing
+  paysWith?: number | null
   subtotal: number
   deliveryFee: number
   /** Saver delivery (backend a9e13d3) — optional for older backends. `saverDiscount` is already
@@ -266,6 +302,8 @@ export interface OrderPreview {
   customerName: string
   placedAt: string
   deliveredAt: string | null
+  deliverFrom?: string | null
+  deliverUntil?: string | null
   /** Present on the newest pending orders when the shop is waiting on the customer's answer. */
   partialFulfilment?: OrderPartialFulfilment | null
   /** The shop priced this order's photo items and is waiting for the customer. */
@@ -299,6 +337,8 @@ export interface CouponPreviewResponse {
 
 export interface CreateOrderReviewPayload {
   rating: number
+  driverRating?: number
+  avoidDriver?: boolean
   comment?: string
 }
 

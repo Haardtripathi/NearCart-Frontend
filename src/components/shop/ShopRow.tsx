@@ -8,7 +8,7 @@ import type { ShopEntry } from '@/hooks/useShopDirectory'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { packSizeLabel } from '@/utils/packSize'
 import { canDeliverHere } from '@/utils/shopFilters'
-import { isShopTakingOrders } from '@/utils/shopAvailability'
+import { canOrderFrom } from '@/utils/shopAvailability'
 
 /** Up to two products of this shop that match the search, with what they cost here. */
 export function MatchedProducts({ entry }: { entry: ShopEntry }) {
@@ -39,7 +39,7 @@ interface ShopRowProps {
 export function ShopRow({ entry, isSelected, onSelect, onHover }: ShopRowProps) {
   const { shop } = entry
   const ref = useRef<HTMLLIElement>(null)
-  const isMuted = !canDeliverHere(shop) || !isShopTakingOrders(shop)
+  const isMuted = !canDeliverHere(shop) || !canOrderFrom(shop)
 
   // A pin was chosen on the map: bring its row into view, moving only the list, not the page.
   useEffect(() => {

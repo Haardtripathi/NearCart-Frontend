@@ -11,6 +11,7 @@ import { useLoadMore } from '@/hooks/useLoadMore'
 import { useAuthStore } from '@/store/authStore'
 import type { OrderPreview } from '@/types/order'
 import { getApiErrorMessage } from '@/utils/api'
+import { windowText } from '@/utils/deliveryWindow'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { formatDateTime } from '@/utils/formatDateTime'
 import { getGuestOrderIds } from '@/utils/guestOrders'
@@ -247,6 +248,9 @@ export function OrdersPage() {
                       <p className="mt-1 text-xs font-medium text-ink-400">
                         Placed on {formatDateTime(order.placedAt)}
                       </p>
+                      {windowText(order) && !TERMINAL_ORDER_STATUSES.has(order.status) ? (
+                        <p className="mt-1 text-xs font-bold text-ink-700">Comes {windowText(order)}</p>
+                      ) : null}
                       {order.partialFulfilment?.state === 'AWAITING_CUSTOMER' || order.photoApprovalNeeded ? (
                         <p className="mt-2 inline-flex rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-700">
                           Action needed — the shop needs your approval

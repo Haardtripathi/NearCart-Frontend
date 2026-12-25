@@ -66,9 +66,10 @@ export async function cancelOrder(orderId: string) {
 
 /** The customer's answer to a shop's partial-fulfilment proposal: accept the reduced order, or
  *  decline it (which cancels the order). */
-export async function respondToPartialFulfilment(orderId: string, accepted: boolean) {
+export async function respondToPartialFulfilment(orderId: string, accepted: boolean, replacementIds: string[]) {
   const { data } = await httpClient.post<OrderResponse>(`/orders/${orderId}/partial-response`, {
     accepted,
+    replacementIds,
   })
 
   return data
@@ -122,6 +123,26 @@ export async function respondToPhotoItems(orderId: string, acceptedItemIds: stri
     acceptedItemIds,
   })
   return data
+}
+
+/** A wrong flat, phone or note on a running order. */
+export async function updateDeliveryDetails(
+  orderId: string,
+  payload: {
+    deliveryAddressLine1: string
+    deliveryAddressLine2: string
+    landmark: string
+    customerPhone: string
+    notes: string
+  },
+) {
+  const { data } = await httpClient.patch<OrderResponse>(`/orders/${orderId}/delivery-details`, payload)
+  return data
+}
+
+/** "Don't send this driver again", changed after the review. */
+export async function setAvoidDriver(orderId: string, avoid: boolean) {
+  await httpClient.put(`/orders/${orderId}/avoid-driver`, { avoid })
 }
 
 export async function submitOrderReview(

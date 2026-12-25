@@ -1,5 +1,5 @@
 /** One-tap notes for the driver. No "leave it at the door": every order is paid in cash there. */
-export const QUICK_DELIVERY_NOTES = ['Call when you arrive', "Don't ring the bell", 'Bring change for ₹500', 'Ask the guard for directions']
+export const QUICK_DELIVERY_NOTES = ['Call when you arrive', "Don't ring the bell", 'Ask the guard for directions']
 
 /** Adds the quick note to what is already written, or takes it out again. */
 export function toggleDeliveryNote(notes: string, quickNote: string): string {

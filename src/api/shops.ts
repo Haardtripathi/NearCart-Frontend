@@ -157,6 +157,10 @@ export async function validateCart(payload: {
   // Multi-shop basket: every shop being checked out together, so the summary quotes this shop's
   // share of a combined delivery exactly as `POST /orders` will charge it.
   basketShopIds?: string[]
+  // Also answer for a closed shop, with the hours it can deliver in.
+  forLater?: boolean
+  /** The start of the chosen hour. Omitted = as soon as possible. */
+  deliverFrom?: string
 }) {
   const { data } = await httpClient.post<PublicCartValidationResponse>(
     '/public/cart/validate',

@@ -125,6 +125,12 @@ export function ShopReviewsSection({ shopId }: ShopReviewsSectionProps) {
             <p className="mt-3 text-sm leading-relaxed text-ink-600">{review.comment}</p>
           ) : null}
           <p className="mt-3 text-xs font-medium text-ink-400">{formatDateTime(review.createdAt)}</p>
+          {review.shopReply ? (
+            <div className="mt-4 rounded-2xl bg-ink-50 p-4">
+              <p className="text-xs font-bold text-ink-700">Answer from the shop</p>
+              <p className="mt-1 text-sm leading-relaxed text-ink-600">{review.shopReply}</p>
+            </div>
+          ) : null}
         </article>
       ))}
 

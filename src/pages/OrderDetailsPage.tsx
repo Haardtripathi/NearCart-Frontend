@@ -6,8 +6,11 @@ import { validateCart } from '@/api/shops'
 import { PageHeader } from '@/components/PageHeader'
 import { StatusPill } from '@/components/StatusPill'
 import { AddItemsCard } from '@/components/order/AddItems'
+import { EditDeliveryForm } from '@/components/order/EditDeliveryForm'
 import { OrderChats } from '@/components/order/OrderChats'
 import { OrderHelp } from '@/components/order/OrderHelp'
+import { PartialProposalCard } from '@/components/order/PartialProposalCard'
+import { PrintedBill } from '@/components/order/PrintedBill'
 import { RoadNotice } from '@/components/order/RoadNotice'
 import { OrderStatusTimeline } from '@/components/order/OrderStatusTimeline'
 import { PhotoPricesCard, PhotoThumbnails } from '@/components/photo/PhotoPricesCard'
@@ -15,6 +18,7 @@ import { OrderReviewForm, SubmittedOrderReview } from '@/components/order/OrderR
 import { useCartStore } from '@/store/cartStore'
 import type { Order, OrderReviewSummary } from '@/types/order'
 import { getApiErrorMessage } from '@/utils/api'
+import { windowText } from '@/utils/deliveryWindow'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { formatDateTime } from '@/utils/formatDateTime'
 import { ORDER_STATUS_LABELS, ORDER_STATUS_TONES } from '@/utils/orderStatus'
@@ -48,6 +52,20 @@ function describeDriverStatus(order: Order): { text: string; waiting: boolean } 
   return null
 }
 
+/** Why the items may differ from what was ordered, or what happens if one is missing. */
+function itemsNote(order: Order): string | null {
+  const proposal = order.partialFulfilment
+  if (proposal?.state === 'AWAITING_CUSTOMER') return "This is what you ordered. The shop's new list is in the request above."
+  if (proposal?.state === 'ACCEPTED') {
+    return order.ifMissing === 'SEND_REST'
+      ? 'Not everything was in the shop. As you asked, it sends the rest.'
+      : 'Changed by the shop, approved by you.'
+  }
+  return order.ifMissing === 'SEND_REST' && order.status === 'PENDING_CONFIRMATION'
+    ? 'If something is missing, the shop sends the rest.'
+    : null
+}
+
 // How often to silently re-check order status while this page is open and the order is still
 // active. 18s: frequent enough to feel close to live for a customer watching their order, not so
 // frequent it meaningfully increases backend load for a single open tab.
@@ -71,6 +89,7 @@ function OrderDetails({ orderId }: { orderId: string }) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [cancelErrorMessage, setCancelErrorMessage] = useState<string | null>(null)
   const [reorderErrorMessage, setReorderErrorMessage] = useState<string | null>(null)
+  const [isEditingDelivery, setIsEditingDelivery] = useState(false)
   const [partialAction, setPartialAction] = useState<'accept' | 'decline' | null>(null)
   const [partialErrorMessage, setPartialErrorMessage] = useState<string | null>(null)
   const latestRead = useRef(0)
@@ -133,6 +152,8 @@ function OrderDetails({ orderId }: { orderId: string }) {
 
   function handleReviewSubmitted(review: OrderReviewSummary) {
     setOrder((currentOrder) => (currentOrder ? { ...currentOrder, review } : currentOrder))
+    // The driver's stars are only in the order itself.
+    void loadOrder({ silent: true })
   }
 
   async function handleCancelOrder() {
@@ -186,14 +207,14 @@ function OrderDetails({ orderId }: { orderId: string }) {
    * OrderDetailScreen: accepting sends the reduced order back to the shop to confirm; declining
    * cancels it.
    */
-  async function handlePartialResponse(accepted: boolean) {
+  async function handlePartialResponse(accepted: boolean, replacementIds: string[] = []) {
     if (!order) {
       return
     }
 
     if (
       !accepted &&
-      !window.confirm(`Cancel order #${order.orderNumber} instead of accepting the smaller order?`)
+      !window.confirm(`Cancel order #${order.orderNumber}? You can't undo this.`)
     ) {
       return
     }
@@ -202,7 +223,7 @@ function OrderDetails({ orderId }: { orderId: string }) {
     setPartialErrorMessage(null)
 
     try {
-      const response = await respondToPartialFulfilment(order.id, accepted)
+      const response = await respondToPartialFulfilment(order.id, accepted, replacementIds)
 
       // The shop had already rejected/cancelled (or otherwise moved) the order, so there was
       // nothing left to answer — say so, next to the real status the re-read below shows.
@@ -248,7 +269,7 @@ function OrderDetails({ orderId }: { orderId: string }) {
         quantity: item.quantity,
       }))
 
-      const validation = await validateCart({ shopId: order.shopId, items: requestItems })
+      const validation = await validateCart({ shopId: order.shopId, items: requestItems, forLater: true })
       const appliedItems = validation.item.appliedItems
 
       if (appliedItems.length === 0) {
@@ -314,8 +335,12 @@ function OrderDetails({ orderId }: { orderId: string }) {
       ? [order.deliveryProofPhotoUrl]
       : []
 
+  const isFinished = order ? TERMINAL_ORDER_STATUSES.has(order.status) : false
+
   return (
-    <div className="space-y-12">
+    <>
+    {order ? <PrintedBill order={order} /> : null}
+    <div className="space-y-12 print:hidden">
       <PageHeader
         eyebrow="Order Tracking"
         title={order ? `Order #${order.orderNumber}` : 'Order details'}
@@ -462,85 +487,25 @@ function OrderDetails({ orderId }: { orderId: string }) {
             <PhotoPricesCard order={order} onAnswered={() => loadOrder({ silent: true })} />
 
             {order.partialFulfilment?.state === 'AWAITING_CUSTOMER' ? (
-              <div className="rounded-[2.5rem] border border-amber-200 bg-amber-50/60 p-8 shadow-sm">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Action needed</p>
-                <h3 className="mt-1 font-display text-xl font-bold text-ink-900">
-                  {order.shopName} can't supply your whole order
-                </h3>
-                <p className="mt-2 text-sm text-ink-600">
-                  Accept the smaller order below, or cancel it. Please answer by{' '}
-                  {formatDateTime(order.partialFulfilment.expiresAt)} — after that the order is cancelled
-                  automatically.
-                </p>
-                {order.partialFulfilment.note ? (
-                  <p className="mt-3 rounded-xl bg-white p-3 text-sm italic text-ink-600">
-                    "{order.partialFulfilment.note}"
-                  </p>
-                ) : null}
-                <ul className="mt-4 space-y-2 text-sm">
-                  {(order.partialFulfilment.removedItems ?? []).map((item) => (
-                    <li key={item.itemId} className="flex justify-between gap-4">
-                      <span className="text-ink-700">
-                        <span className="font-semibold text-rose-700">Not available:</span> {item.name}
-                        {item.variantName ? ` (${item.variantName})` : ''} × {item.quantity}
-                        {item.reason ? ` — ${item.reason}` : ''}
-                      </span>
-                      <span className="text-ink-400 line-through">{formatCurrency(item.lineTotal)}</span>
-                    </li>
-                  ))}
-                  {(order.partialFulfilment.reducedItems ?? []).map((item) => (
-                    <li key={item.itemId} className="flex justify-between gap-4">
-                      <span className="text-ink-700">
-                        <span className="font-semibold text-amber-700">Fewer units:</span> {item.name}
-                        {item.variantName ? ` (${item.variantName})` : ''} — {item.toQuantity} instead of{' '}
-                        {item.fromQuantity}
-                      </span>
-                      <span className="font-semibold text-ink-900">{formatCurrency(item.lineTotal)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-4 flex justify-between border-t border-amber-200 pt-4 text-sm">
-                  <span className="text-ink-600">New total to pay</span>
-                  <span className="font-bold text-ink-900">
-                    {formatCurrency(
-                      order.partialFulfilment.proposedAmountPayable ??
-                        order.partialFulfilment.proposedTotal,
-                    )}
-                    <span className="ml-2 text-xs font-normal text-ink-400 line-through">
-                      {formatCurrency(order.totalAmount)}
-                    </span>
-                  </span>
-                </div>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <button
-                    className="rounded-xl bg-nearkart-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-nearkart-700 disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={partialAction !== null}
-                    onClick={() => void handlePartialResponse(true)}
-                    type="button"
-                  >
-                    {partialAction === 'accept' ? 'Sending…' : 'Accept smaller order'}
-                  </button>
-                  <button
-                    className="rounded-xl border border-rose-200 bg-white px-5 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={partialAction !== null}
-                    onClick={() => void handlePartialResponse(false)}
-                    type="button"
-                  >
-                    {partialAction === 'decline' ? 'Cancelling…' : 'Cancel my order'}
-                  </button>
-                </div>
-              </div>
+              <PartialProposalCard
+                key={order.partialFulfilment.proposedAt}
+                onAccept={(replacementIds) => void handlePartialResponse(true, replacementIds)}
+                onDecline={() => void handlePartialResponse(false)}
+                order={order}
+                pendingAction={partialAction}
+                proposal={order.partialFulfilment}
+              />
             ) : order.partialFulfilment?.state === 'CUSTOMER_ACCEPTED' ? (
               <div className="rounded-2xl border border-nearkart-100 bg-nearkart-50/50 p-4 text-sm text-ink-700">
-                You approved the smaller order — waiting for {order.shopName} to confirm it.
+                You approved the new order. {order.shopName} still has to confirm it.
               </div>
             ) : order.partialFulfilment?.state === 'EXPIRED' ? (
               <div className="rounded-2xl border border-ink-100 bg-white p-4 text-sm text-ink-700">
-                The updated order expired before you responded, so it was cancelled.
+                There was no answer in time, so this order was cancelled.
               </div>
             ) : order.partialFulfilment?.state === 'DECLINED' ? (
               <div className="rounded-2xl border border-ink-100 bg-white p-4 text-sm text-ink-700">
-                You declined the smaller order, so it was cancelled.
+                You did not take the new order, so it was cancelled.
               </div>
             ) : null}
 
@@ -553,6 +518,7 @@ function OrderDetails({ orderId }: { orderId: string }) {
             {/* Items List */}
             <div className="rounded-[2.5rem] border border-ink-100 bg-white p-6 shadow-sm sm:p-8">
               <h3 className="mb-6 font-display text-xl font-bold text-ink-900">Items in this order</h3>
+              {itemsNote(order) ? <p className="-mt-4 mb-6 text-sm text-ink-500">{itemsNote(order)}</p> : null}
               <div className="divide-y divide-ink-50">
                 {order.items.map((item) => (
                   <div key={item.id} className="flex items-center gap-4 py-6 sm:gap-6 first:pt-0 last:pb-0">
@@ -566,7 +532,7 @@ function OrderDetails({ orderId }: { orderId: string }) {
                     <div className="flex-1 min-w-0">
                       <h4 className="break-words font-bold text-ink-900">{item.name}</h4>
                       <p className="text-xs text-ink-400">
-                        {[item.brand, item.size].filter(Boolean).join(' • ')} • {item.quantity} units
+                        {[item.brand, item.size].filter(Boolean).join(' • ')} • {item.quantity} {item.quantity === 1 ? 'unit' : 'units'}
                       </p>
                       {item.photoStatus && item.photoStatus !== 'ACCEPTED' ? (
                         <p className="mt-1 text-xs font-bold text-amber-700">
@@ -609,7 +575,7 @@ function OrderDetails({ orderId }: { orderId: string }) {
 
             {order.status === 'DELIVERED' ? (
               order.review ? (
-                <SubmittedOrderReview review={order.review} />
+                <SubmittedOrderReview onChanged={handleReviewSubmitted} order={order} review={order.review} />
               ) : (
                 <OrderReviewForm onReviewSubmitted={handleReviewSubmitted} order={order} />
               )
@@ -664,9 +630,18 @@ function OrderDetails({ orderId }: { orderId: string }) {
                   <p className="font-semibold text-ink-900" aria-live="polite">
                     Estimated arrival in {order.tracking.deliveryEtaMinutes} min
                   </p>
+                ) : windowText(order) && !isFinished ? (
+                  <div>
+                    <p className="font-semibold text-ink-900">Comes {windowText(order)}</p>
+                    {order.status === 'PENDING_CONFIRMATION' ? <p>If the shop is closed now, it answers when it opens.</p> : null}
+                  </div>
                 ) : order.status === 'OUT_FOR_DELIVERY' ? (
                   <p>Delivery estimate temporarily unavailable</p>
                 ) : null}
+                {isEditingDelivery ? (
+                  <EditDeliveryForm onClose={() => setIsEditingDelivery(false)} onSaved={() => loadOrder({ silent: true })} order={order} />
+                ) : (
+                <>
                 <div className="space-y-1">
                   <p className="font-bold text-ink-900">{order.customerName}</p>
                   <p>{order.customerPhone}</p>
@@ -677,11 +652,19 @@ function OrderDetails({ orderId }: { orderId: string }) {
                   {order.deliveryAddressLine2 && <p>{order.deliveryAddressLine2}</p>}
                   <p>{[order.area, order.city].filter(Boolean).join(', ')}</p>
                   <p>{order.pincode}</p>
+                  {order.landmark && <p>{order.landmark}</p>}
                 </div>
                 {order.notes && (
                   <div className="rounded-xl bg-ink-50 p-3 italic">
                     "{order.notes}"
                   </div>
+                )}
+                {isFinished || order.customerUserId === null ? null : (
+                  <button className="font-bold text-nearkart-700 underline underline-offset-4" onClick={() => setIsEditingDelivery(true)} type="button">
+                    Correct the address
+                  </button>
+                )}
+                </>
                 )}
                 {order.deliverySpeed === 'SAVER' || (order.combinedDelivery && !order.sameTrip) ? (
                   <div className="flex flex-wrap gap-2">
@@ -773,6 +756,9 @@ function OrderDetails({ orderId }: { orderId: string }) {
                     <span className="text-ink-400">Payment</span>
                     <span className="font-bold text-ink-900 uppercase tracking-tight">{order.paymentMethod.replaceAll('_', ' ')}</span>
                   </div>
+                  {order.paysWith && !isFinished ? (
+                    <p className="text-xs text-ink-500">Your driver brings change for ₹{order.paysWith} notes.</p>
+                  ) : null}
                 </div>
                 <div className="rounded-xl bg-ink-900 p-4 text-white">
                   <div className="flex items-center justify-between">
@@ -822,11 +808,21 @@ function OrderDetails({ orderId }: { orderId: string }) {
                 >
                   Return to Shops
                 </Link>
+                {isFinished && order.status !== 'DELIVERED' ? null : (
+                  <button
+                    className="flex h-11 w-full items-center justify-center rounded-xl border border-ink-100 bg-white text-xs font-bold text-ink-700 transition hover:bg-ink-50"
+                    onClick={() => window.print()}
+                    type="button"
+                  >
+                    Print the bill
+                  </button>
+                )}
               </div>
             </article>
           </aside>
         </div>
       ) : null}
     </div>
+    </>
   )
 }
