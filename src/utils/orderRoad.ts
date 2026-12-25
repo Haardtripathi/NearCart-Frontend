@@ -8,7 +8,7 @@ const DELAY_REASONS: Record<string, string> = {
 }
 
 export interface RoadNote {
-  kind: 'atDoor' | 'late' | 'shopClosed'
+  kind: 'atDoor' | 'late' | 'shopClosed' | 'packing'
   title: string
   text: string
 }
@@ -31,6 +31,10 @@ export function describeRoad(order: Pick<Order, 'road' | 'driverName' | 'shopNam
       title: 'The shop was closed',
       text: `The driver couldn't collect your order. We've told ${order.shopName}. You can wait, or cancel for free below.`,
     }
+  }
+  if (road.delay?.reason === 'PACKING') {
+    const until = new Date(road.delay.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase()
+    return { kind: 'packing', title: 'The shop needs a little longer', text: `${order.shopName} is busy. Your order should be packed by about ${until}.` }
   }
   if (road.delay) {
     const why = DELAY_REASONS[road.delay.reason]
