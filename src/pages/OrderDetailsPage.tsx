@@ -8,6 +8,7 @@ import { StatusPill } from '@/components/StatusPill'
 import { AddItemsCard } from '@/components/order/AddItems'
 import { OrderChats } from '@/components/order/OrderChats'
 import { OrderHelp } from '@/components/order/OrderHelp'
+import { RoadNotice } from '@/components/order/RoadNotice'
 import { OrderStatusTimeline } from '@/components/order/OrderStatusTimeline'
 import { PhotoPricesCard, PhotoThumbnails } from '@/components/photo/PhotoPricesCard'
 import { OrderReviewForm, SubmittedOrderReview } from '@/components/order/OrderReviewForm'
@@ -140,7 +141,9 @@ function OrderDetails({ orderId }: { orderId: string }) {
     }
 
     const confirmed = window.confirm(
-      order.cancelReason === 'NO_DRIVER'
+      order.road?.shopClosed
+        ? 'The shop was closed when the driver came, so cancelling is free. Cancel this order?'
+        : order.cancelReason === 'NO_DRIVER'
         ? `Cancel order #${order.orderNumber}? No driver has taken it yet, so cancelling is free. This can't be undone.`
         : order.cancelReason === 'NOT_PACKED'
           ? `Cancel order #${order.orderNumber}? The shop has not packed it yet, so cancelling is free. This can't be undone.`
@@ -417,7 +420,9 @@ function OrderDetails({ orderId }: { orderId: string }) {
 
             {order.isCancellable && order.cancelReason ? (
               <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                {order.cancelReason === 'NO_DRIVER'
+                {order.road?.shopClosed
+                  ? 'The shop was closed when the driver came.'
+                  : order.cancelReason === 'NO_DRIVER'
                   ? "Sorry, we haven't found a driver for your order yet."
                   : 'Sorry, the shop is taking longer than usual to pack your order.'}{' '}
                 You can keep waiting, or cancel it for free.
@@ -448,6 +453,8 @@ function OrderDetails({ orderId }: { orderId: string }) {
                 <p className="mt-1 text-base font-bold text-ink-900">{driverStatus.text}</p>
               </div>
             ) : null}
+
+            <RoadNotice order={order} />
 
             <OrderChats openWith={chatWith} orderId={order.id} />
             <OrderHelp onChat={(side) => setChatWith({ side })} orderId={order.id} orderStatus={order.status} />

@@ -231,6 +231,15 @@ export interface Order {
     | { state: 'AVAILABLE' | 'ADDING'; secondsLeft: number }
     | { state: 'ADDED'; addedTotal: number }
     | null
+  /** Order detail only: what the driver reported from the road. Null/absent = nothing. */
+  road?: {
+    atDoorSince: string | null
+    delay: { reason: string; minutes: number; at: string; until: string } | null
+    late: boolean
+    shopClosed: boolean
+    /** Only while the driver is at the door and there is something to pay. */
+    payByUpi: { upiId: string; payeeName: string; amount: number } | null
+  } | null
   /** Order detail only: the customer's other orders the same driver brings along, and the cash for
    *  all of them together (null once there is nothing left to add up). */
   sameTrip?: {
