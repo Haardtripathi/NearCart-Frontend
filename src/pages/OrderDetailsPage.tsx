@@ -168,6 +168,8 @@ function OrderDetails({ orderId }: { orderId: string }) {
         ? `Cancel order #${order.orderNumber}? No driver has taken it yet, so cancelling is free. This can't be undone.`
         : order.cancelReason === 'NOT_PACKED'
           ? `Cancel order #${order.orderNumber}? The shop has not packed it yet, so cancelling is free. This can't be undone.`
+          : order.cancelReason === 'ITEMS_MISSING'
+          ? `Cancel order #${order.orderNumber}? The shop doesn't have everything you ordered, so cancelling is free. This can't be undone.`
           : `Cancel order #${order.orderNumber}? This can't be undone.`,
     )
 
@@ -443,7 +445,29 @@ function OrderDetails({ orderId }: { orderId: string }) {
               order={order}
             />
 
-            {order.isCancellable && order.cancelReason ? (
+            {order.takenOff ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="status">
+                <p className="font-semibold">The shop doesn't have everything</p>
+                <p className="mt-1">
+                  {order.shopName} found out while packing.
+                  {order.takenOff.amountPayable !== null ? ` You pay ${formatCurrency(order.takenOff.amountPayable)} now.` : ''}
+                </p>
+                <ul className="mt-3 space-y-1">
+                  {order.takenOff.items.map((item) => (
+                    <li className="flex justify-between gap-4" key={item.itemId}>
+                      <span className={item.toQuantity === 0 ? 'line-through' : ''}>
+                        {item.name}
+                        {item.variantName && item.variantName !== item.name ? ` · ${item.variantName}` : ''}
+                      </span>
+                      <span className="shrink-0 font-semibold">{item.toQuantity === 0 ? 'Not there' : `${item.toQuantity} instead of ${item.fromQuantity}`}</span>
+                    </li>
+                  ))}
+                </ul>
+                {order.takenOff.customerMayCancel ? <p className="mt-3">Don't want the rest? You can cancel for free until the driver has it.</p> : null}
+              </div>
+            ) : null}
+
+            {order.isCancellable && order.cancelReason && order.cancelReason !== 'ITEMS_MISSING' ? (
               <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                 {order.road?.shopClosed
                   ? 'The shop was closed when the driver came.'

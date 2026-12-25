@@ -241,7 +241,13 @@ export interface Order {
    *  `mapOrder()` in the backend's `utils/serializers.ts`. All null together until assignment. */
   driverName: string | null
   /** Order detail only: cancellable because it has waited too long for a driver or to be packed. */
-  cancelReason?: 'NO_DRIVER' | 'NOT_PACKED'
+  cancelReason?: 'NO_DRIVER' | 'NOT_PACKED' | 'ITEMS_MISSING'
+  /** Order detail only: what the shop found missing after it accepted. The order is already smaller. */
+  takenOff?: {
+    items: Array<{ itemId: string; name: string; variantName: string | null; fromQuantity: number; toQuantity: number }>
+    amountPayable: number | null
+    customerMayCancel: boolean
+  } | null
   driverPhone: string | null
   driverVehicleType: string | null
   driverAssignedAt: string | null
