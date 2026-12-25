@@ -163,7 +163,7 @@ export function AdminShopsPage() {
               <StaggerItem key={shop.id}>
               <article className="rounded-[1.5rem] border border-slate-200 bg-slate-50/70 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
+                  <div className="min-w-0 break-words">
                     <p className="font-semibold text-ink-900">{shop.name}</p>
                     <p className="text-sm text-slate-500">
                       {shop.slug} • {[shop.area, shop.city].filter(Boolean).join(', ')}
