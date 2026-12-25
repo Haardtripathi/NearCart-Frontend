@@ -186,7 +186,7 @@ function PhotoItemDialog({
                 rows={3}
                 value={note}
               />
-              <span className="mt-1 block text-xs font-medium text-ink-500">Tobacco and alcohol can’t be sent.</span>
+              <span className="mt-1 block text-xs font-medium text-ink-500">No tobacco, alcohol or medicines that need a prescription.</span>
             </label>
 
             <div className="flex items-center justify-between">
