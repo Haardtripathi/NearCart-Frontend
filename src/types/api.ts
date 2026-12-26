@@ -183,6 +183,10 @@ export interface PublicCatalogProduct {
   availableQty: number
   /** The shop's own limit; `availableQty` already respects it. */
   maxPerOrder?: number | null
+  /** The mark on the pack; null = not food, or the shop didn't say. */
+  foodType?: 'VEG' | 'NON_VEG' | null
+  /** All photos, the one on the card first; empty when there is only that one. */
+  photos?: string[]
   isAvailable: boolean
   unitLabel: string | null
   hasVariants: boolean

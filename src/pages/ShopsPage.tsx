@@ -138,7 +138,8 @@ export function ShopsPage() {
   const filters = useMemo(() => readShopFilters(searchParams), [searchParams])
   const wantsMap = searchParams.get('view') === 'map'
   const { city } = useCustomerCity()
-  const { coordinates, isLocating, entries, shops, products } = useShopDirectory(search)
+  const [vegOnly, setVegOnly] = useState(false)
+  const { coordinates, isLocating, entries, shops, products } = useShopDirectory(search, vegOnly)
   const { canFavorite, shopIds: favouriteIds, isLoading: isLoadingFavourites } = useFavoriteShops()
   const [isMapUnavailable, setIsMapUnavailable] = useState(!GOOGLE_MAPS_API_KEY)
   const [isPickerOpen, setIsPickerOpen] = useState(false)
@@ -204,7 +205,7 @@ export function ShopsPage() {
   const isListed = (entry: ShopEntry) => entry.isShopMatch
   const nearCards = delivering.filter(isListed)
   const farCards = visible.filter((entry) => !canDeliverHere(entry.shop) && isListed(entry))
-  const foundNothing = Boolean(search) && !isLoading && !shops.error && !products.error && entries.length === 0 && products.value?.items.length === 0
+  const foundNothing = Boolean(search) && !vegOnly && !isLoading && !shops.error && !products.error && entries.length === 0 && products.value?.items.length === 0
   useReportSearchMiss(search, coordinates, foundNothing)
   const correctedQuery = search ? (products.value?.meta.correctedQuery ?? null) : null
   const moreAtShops = visible.flatMap(({ shop, matches }) => {
@@ -261,6 +262,7 @@ export function ShopsPage() {
             ) : null}
           </p>
         </div>
+        <Link className="btn-secondary inline-flex h-11 shrink-0 items-center px-4" to="/list">Use a list</Link>
         <ViewSwitch
           isMap={wantsMap}
           onChange={(view) => {
@@ -339,6 +341,12 @@ export function ShopsPage() {
             </section>
           ) : null}
 
+          {search.length >= MIN_PRODUCT_QUERY ? (
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-bold text-ink-700 select-none">
+              <input checked={vegOnly} className="h-4 w-4 rounded border-ink-200 text-nearkart-600 focus:ring-nearkart-500" onChange={(event) => setVegOnly(event.target.checked)} type="checkbox" />
+              Veg only
+            </label>
+          ) : null}
           {products.isLoading ? (
             <div aria-label="Looking for products" className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
               {Array.from({ length: 4 }, (_, index) => (

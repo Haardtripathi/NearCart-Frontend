@@ -18,6 +18,7 @@ export interface ShopCatalogQuery {
   category?: string
   brand?: string
   inStockOnly?: boolean
+  vegOnly?: boolean
   page?: number
   limit?: number
   sort?: 'featured' | 'name-asc' | 'price-asc' | 'price-desc' | 'newest'
@@ -41,6 +42,7 @@ export interface ShopGeoQuery {
 // `lat`/`lng` scope search/trending/categories to shops that can deliver to the customer — the
 // same service-radius rule as `GET /public/shops`. Omit when the delivery location is unknown.
 export interface CrossShopQuery {
+  vegOnly?: boolean
   category?: string
   city?: string
   limit?: number

@@ -124,7 +124,7 @@ function useLoaded<T>(key: string | null, load: () => Promise<T>, errorMessage: 
  * address and, with a search text, the products those shops sell. One shop request and one
  * product request per address and text; filters, sorting and moving the map never load anything.
  */
-export function useShopDirectory(search: string) {
+export function useShopDirectory(search: string, vegOnly = false) {
   const { city } = useCustomerCity()
   const { coordinates, isLocating } = useDeliveryCoordinates()
   const latitude = coordinates?.latitude
@@ -141,8 +141,8 @@ export function useShopDirectory(search: string) {
     'Unable to load shops. Check your connection and try again.',
   )
   const products = useLoaded<PublicSearchResponse>(
-    isLocating || search.length < MIN_PRODUCT_QUERY ? null : `products:${placeKey}:${search.toLowerCase()}`,
-    () => searchCatalog(search, { ...place, limit: PRODUCT_LIMIT }),
+    isLocating || search.length < MIN_PRODUCT_QUERY ? null : `products:${placeKey}:${search.toLowerCase()}:${vegOnly}`,
+    () => searchCatalog(search, { ...place, limit: PRODUCT_LIMIT, vegOnly: vegOnly || undefined }),
     'Unable to search products right now.',
   )
 

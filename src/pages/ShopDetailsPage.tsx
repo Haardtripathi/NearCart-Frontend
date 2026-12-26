@@ -36,6 +36,7 @@ interface CatalogFiltersState {
   category: string
   brand: string
   inStockOnly: boolean
+  vegOnly: boolean
   sort: CatalogSort
 }
 
@@ -44,6 +45,7 @@ const initialFilters: CatalogFiltersState = {
   category: '',
   brand: '',
   inStockOnly: false,
+  vegOnly: false,
   sort: 'featured',
 }
 
@@ -172,6 +174,7 @@ export function ShopDetailsPage() {
           search: filters.search || undefined,
           category: filters.category || undefined,
           inStockOnly: filters.inStockOnly || undefined,
+          vegOnly: filters.vegOnly || undefined,
           sort: filters.sort,
           page: 1,
           limit: CATALOG_PAGE_SIZE,
@@ -221,6 +224,7 @@ export function ShopDetailsPage() {
         search: filters.search || undefined,
         category: filters.category || undefined,
         inStockOnly: filters.inStockOnly || undefined,
+          vegOnly: filters.vegOnly || undefined,
         sort: filters.sort,
         page: nextPage,
         limit: CATALOG_PAGE_SIZE,
@@ -440,6 +444,23 @@ export function ShopDetailsPage() {
                   />
                   In Stock Only
                 </label>
+                {/* Only in a shop that marks food; stays while it is on, so it can be switched off. */}
+                {filters.vegOnly || products.some((product) => product.foodType) ? (
+                  <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-ink-400 select-none">
+                    <input
+                      checked={filters.vegOnly}
+                      className="h-4 w-4 rounded border-ink-200 text-nearkart-600 focus:ring-nearkart-500"
+                      onChange={(event) => updateFilter('vegOnly', event.target.checked)}
+                      type="checkbox"
+                    />
+                    Veg Only
+                  </label>
+                ) : null}
+                {shop && canOrderFrom(shop) ? (
+                  <Link className="text-xs font-bold uppercase tracking-wider text-nearkart-700 underline underline-offset-4" to={`/list?shop=${shop.id}`}>
+                    From a list
+                  </Link>
+                ) : null}
               </div>
             </div>
           ) : null}

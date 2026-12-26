@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 
 import { StatusPill } from '@/components/StatusPill'
 import { QuantityControl } from '@/components/cart/QuantityControl'
-import { ProductImage } from '@/components/shop/ProductImage'
+import { ProductPhotos } from '@/components/shop/ProductPhotos'
+import { VegMark } from '@/components/shop/VegMark'
 import { VariantPickerModal } from '@/components/shop/VariantPickerModal'
 import { useCartStore, useShopCart } from '@/store/cartStore'
 import type {
@@ -13,7 +14,7 @@ import type {
 } from '@/types/api'
 import type { CartItem } from '@/types/cart'
 import { formatCurrency } from '@/utils/formatCurrency'
-import { packSizeLabel } from '@/utils/packSize'
+import { cardSizeLabel, packSizeLabel } from '@/utils/packSize'
 import { canOrderFrom, getLaterLabel, getShopOpenLabel } from '@/utils/shopAvailability'
 import { stockNote } from '@/utils/stockNote'
 
@@ -100,13 +101,15 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
 
   return (
     <article className="flex h-full w-full flex-col rounded-[1.25rem] border border-white/80 bg-white/95 p-3 sm:rounded-[1.75rem] sm:p-5 shadow-[0_20px_70px_-45px_rgba(28,20,10,0.45)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_70px_-40px_rgba(28,20,10,0.5)]">
-      <Link className="mb-3 block overflow-hidden rounded-2xl sm:mb-4 sm:rounded-[1.35rem] bg-nearkart-50" to={`/shops/${product.shop.slug}`}>
-        <ProductImage
+      <Link className="relative mb-3 block overflow-hidden rounded-2xl sm:mb-4 sm:rounded-[1.35rem] bg-nearkart-50" to={`/shops/${product.shop.slug}`}>
+        <ProductPhotos
           category={product.category?.name}
           className="h-28 w-full sm:h-36"
           image={product.image}
           name={product.name}
+          photos={product.photos}
         />
+        <VegMark className="absolute left-2 top-2" foodType={product.foodType} />
       </Link>
 
       <div className="flex flex-1 flex-col">
@@ -130,7 +133,7 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
         </div>
 
         <p className="mt-1 text-xs text-slate-500">
-          {[product.brand?.name, packSizeLabel(product)].filter(Boolean).join(' • ')}
+          {[product.brand?.name, cardSizeLabel(product)].filter(Boolean).join(' • ')}
         </p>
 
         <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-3">

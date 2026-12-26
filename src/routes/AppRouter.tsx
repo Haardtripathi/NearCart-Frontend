@@ -16,6 +16,7 @@ import { OrderDetailsPage } from '@/pages/OrderDetailsPage'
 import { OrderSuccessPage } from '@/pages/OrderSuccessPage'
 import { OrdersPage } from '@/pages/OrdersPage'
 import { ShopDetailsPage } from '@/pages/ShopDetailsPage'
+import { ShoppingListPage } from '@/pages/ShoppingListPage'
 import { ShopsPage } from '@/pages/ShopsPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
@@ -79,6 +80,7 @@ export function AppRouter() {
             <Route path="verify-email" element={<VerifyEmailPage />} />
             <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}>
               <Route path="onboarding" element={<OnboardingPage />} />
+              <Route path="list" element={<ShoppingListPage />} />
               <Route path="checkout" element={<CheckoutPage />} />
               <Route path="order-success/:orderId" element={<OrderSuccessPage />} />
               <Route path="orders" element={<OrdersPage />} />

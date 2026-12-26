@@ -2,11 +2,12 @@ import { useState } from 'react'
 
 import { StatusPill } from '@/components/StatusPill'
 import { QuantityControl } from '@/components/cart/QuantityControl'
-import { ProductImage } from '@/components/shop/ProductImage'
+import { ProductPhotos } from '@/components/shop/ProductPhotos'
+import { VegMark } from '@/components/shop/VegMark'
 import { VariantPickerModal } from '@/components/shop/VariantPickerModal'
 import type { PublicCatalogProduct, PublicCatalogVariant } from '@/types/api'
 import { formatCurrency } from '@/utils/formatCurrency'
-import { packSizeLabel } from '@/utils/packSize'
+import { cardSizeLabel } from '@/utils/packSize'
 import { stockNote } from '@/utils/stockNote'
 
 interface ProductCardProps {
@@ -65,14 +66,16 @@ export function ProductCard({
 
   return (
     <article className="flex h-full flex-col rounded-[1.25rem] border border-white/80 bg-white/95 p-3 sm:rounded-[1.75rem] sm:p-5 shadow-[0_20px_70px_-45px_rgba(28,20,10,0.45)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_70px_-40px_rgba(28,20,10,0.5)]">
-      <div className="mb-3 overflow-hidden rounded-2xl sm:mb-4 sm:rounded-[1.35rem] bg-nearkart-50">
-        <ProductImage
+      <div className="relative mb-3 overflow-hidden rounded-2xl sm:mb-4 sm:rounded-[1.35rem] bg-nearkart-50">
+        <ProductPhotos
           category={product.category?.name}
           className="h-28 w-full sm:h-44"
           iconClassName="text-4xl"
           image={product.image}
           name={product.name}
+          photos={product.photos}
         />
+        <VegMark className="absolute left-2 top-2" foodType={product.foodType} />
       </div>
 
       <div className="flex flex-1 flex-col">
@@ -82,7 +85,7 @@ export function ProductCard({
               {product.name}
             </h2>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              {[product.brand?.name, packSizeLabel(product)].filter(Boolean).join(' • ')}
+              {[product.brand?.name, cardSizeLabel(product)].filter(Boolean).join(' • ')}
             </p>
           </div>
           {/* Only worth saying when it is not simply in stock. */}
