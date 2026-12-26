@@ -5,6 +5,7 @@ import { StatusPill } from '@/components/StatusPill'
 import type { PublicCatalogProduct, PublicCatalogVariant } from '@/types/api'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { isMeaningfulUnitLabel } from '@/utils/packSize'
+import { stockNote } from '@/utils/stockNote'
 
 interface VariantPickerModalProps {
   product: PublicCatalogProduct
@@ -126,6 +127,9 @@ export function VariantPickerModal({
                       label={variant.stock.stockStatus.replaceAll('_', ' ')}
                       tone={stockToneByStatus[variant.stock.stockStatus]}
                     />
+                    {product.maxPerOrder && !isOutOfStock ? (
+                      <span className="text-xs font-semibold text-amber-700">{stockNote(variant.stock.availableQty, product.maxPerOrder)}</span>
+                    ) : null}
                   </div>
                 </div>
 

@@ -9,8 +9,10 @@ import { CrossShopProductCard } from '@/components/shop/CrossShopProductCard'
 import { ShopCard } from '@/components/shop/ShopCard'
 import { ShopFilterBar } from '@/components/shop/ShopFilterBar'
 import { ShopMapView } from '@/components/shop/ShopMapView'
+import { TellMeButton } from '@/components/shop/TellMeButton'
 import { useCustomerCity } from '@/hooks/useCustomerCity'
 import { useFavoriteShops } from '@/hooks/useFavoriteShops'
+import type { GeolocationCoordinates } from '@/hooks/useGeolocation'
 import { useReportSearchMiss } from '@/hooks/useReportSearchMiss'
 import { MIN_PRODUCT_QUERY, useShopDirectory, type ShopEntry } from '@/hooks/useShopDirectory'
 import { GOOGLE_MAPS_API_KEY } from '@/utils/googleMaps'
@@ -57,9 +59,11 @@ interface EmptyStateProps {
   onRemove: (filter: ActiveFilter) => void
   onClearFilters: () => void
   onClearSearch: () => void
+  // Where nobody delivers yet; null while we don't know the place.
+  coordinates: GeolocationCoordinates | null
 }
 
-function EmptyState({ search, blockers, hasFilters, isCompact, onRemove, onClearFilters, onClearSearch }: EmptyStateProps) {
+function EmptyState({ search, blockers, hasFilters, isCompact, onRemove, onClearFilters, onClearSearch, coordinates }: EmptyStateProps) {
   const button =
     'inline-flex min-h-11 items-center justify-center rounded-xl border border-nearkart-300 bg-white px-5 py-2 text-sm font-bold text-nearkart-800 transition hover:bg-nearkart-50'
 
@@ -99,6 +103,7 @@ function EmptyState({ search, blockers, hasFilters, isCompact, onRemove, onClear
               Show all shops
             </button>
           ) : null}
+          {!hasFilters && !search && coordinates ? <TellMeButton className={button} coordinates={coordinates} /> : null}
         </div>
       </div>
     </div>
@@ -230,6 +235,7 @@ export function ShopsPage() {
   const emptyState = (
     <EmptyState
       blockers={blockers}
+      coordinates={coordinates}
       hasFilters={activeFilters.length > 0}
       isCompact={isMap}
       onClearFilters={clearFilters}

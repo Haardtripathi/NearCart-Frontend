@@ -181,6 +181,8 @@ export interface PublicCatalogProduct {
   mrp: number | null
   stockStatus: StockStatus
   availableQty: number
+  /** The shop's own limit; `availableQty` already respects it. */
+  maxPerOrder?: number | null
   isAvailable: boolean
   unitLabel: string | null
   hasVariants: boolean
@@ -277,6 +279,7 @@ export interface ValidatedCartItem {
   quantityAccepted: number
   quantity?: number
   availableQty: number
+  maxPerOrder?: number | null
   status: 'VALID' | 'NOT_FOUND' | 'OUT_OF_STOCK' | 'INSUFFICIENT_STOCK'
   /** 'VARIANT_UNAVAILABLE' = the picked option (size/pack) is no longer sold. */
   code?: string | null

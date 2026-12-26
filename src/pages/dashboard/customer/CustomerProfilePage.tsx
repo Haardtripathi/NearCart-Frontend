@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getCustomerProfile, updateCustomerProfile } from '@/api/customer'
+import { ChangeEmailForm } from '@/components/auth/ChangeEmailForm'
+import { ChangePasswordForm } from '@/components/auth/ChangePasswordForm'
 import { PageHeader } from '@/components/PageHeader'
 import { DashboardCard } from '@/components/dashboard/DashboardCard'
 import { LoadingScreen } from '@/components/shared/LoadingScreen'
@@ -171,6 +173,15 @@ export function CustomerProfilePage() {
             {isSaving ? 'Saving...' : 'Save changes'}
           </button>
         </form>
+        </DashboardCard>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <DashboardCard title="Email">
+          <ChangeEmailForm />
+        </DashboardCard>
+        <DashboardCard description="This also logs you out on every other phone and computer. Do it when a phone is lost or stolen." title="Password">
+          <ChangePasswordForm />
         </DashboardCard>
       </div>
 

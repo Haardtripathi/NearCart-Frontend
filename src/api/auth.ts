@@ -74,3 +74,21 @@ export async function verifyEmailOtp(code: string) {
 
   return data
 }
+
+/** Logs every other phone and computer out. The answer is a new session for this one. */
+export async function changePassword(payload: { currentPassword: string; newPassword: string }) {
+  const { data } = await httpClient.post<AuthResponse>('/auth/change-password', payload)
+
+  return data
+}
+
+/** The code goes to the new address; nothing changes yet. */
+export async function startEmailChange(payload: { email: string; password: string }) {
+  await httpClient.post('/auth/change-email', payload)
+}
+
+export async function finishEmailChange(payload: { email: string; code: string }) {
+  const { data } = await httpClient.post<{ item: { email: string } }>('/auth/change-email/confirm', payload)
+
+  return data
+}

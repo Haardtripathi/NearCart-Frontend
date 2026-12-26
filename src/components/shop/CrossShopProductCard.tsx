@@ -15,6 +15,7 @@ import type { CartItem } from '@/types/cart'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { packSizeLabel } from '@/utils/packSize'
 import { canOrderFrom, getLaterLabel, getShopOpenLabel } from '@/utils/shopAvailability'
+import { stockNote } from '@/utils/stockNote'
 
 interface CrossShopProductCardProps {
   product: PublicSearchResultItem
@@ -78,6 +79,7 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
   const showMrp = (product.mrp ?? 0) > product.price
   const isOutOfStock = product.stockStatus === 'OUT_OF_STOCK'
   const hasMultipleVariants = product.hasVariants && product.variantCount > 1
+  const note = stockNote(product.availableQty, product.maxPerOrder)
   const orderingDisabled = !canOrderFrom(product.shop)
 
   const productCartItems = items.filter((item) => item.productId === product.id)
@@ -142,6 +144,7 @@ export function CrossShopProductCard({ product }: CrossShopProductCardProps) {
           ) : null}
         </div>
 
+        {!hasMultipleVariants && product.maxPerOrder && note ? <p className="mt-1 text-xs font-semibold text-amber-700">{note}</p> : null}
         {getLaterLabel(product.shop) ? (
           <p className="mt-1 text-xs font-semibold text-amber-800">{getLaterLabel(product.shop)}</p>
         ) : null}

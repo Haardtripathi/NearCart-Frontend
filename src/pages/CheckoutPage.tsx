@@ -712,13 +712,20 @@ export function CheckoutPage() {
             .filter((item) => item.code === 'VARIANT_UNAVAILABLE')
             .map((item) => item.name ?? 'An item')
 
+          // Say so by name: "quantities changed" doesn't explain why four became two.
+          const limited = [...response.item.invalidItems, ...response.item.outOfStockItems].filter(
+            (item) => item.quantityAccepted > 0 && item.maxPerOrder === item.quantityAccepted,
+          )
+          limited.forEach((item) =>
+            notices.push(`${response.item.shop.name} sells at most ${item.quantityAccepted} of ${item.name ?? 'an item'} per order. We changed it to ${item.quantityAccepted}.`),
+          )
+
           if (goneOptionNames.length > 0) {
             notices.push(
               `${goneOptionNames.join(', ')}: the option you picked is no longer available, so ${goneOptionNames.length === 1 ? 'it was' : 'they were'} removed from your cart. Add ${goneOptionNames.length === 1 ? 'it' : 'them'} again from the shop to choose another option.`,
             )
           } else if (
-            response.item.invalidItems.length > 0 ||
-            response.item.outOfStockItems.length > 0 ||
+            response.item.invalidItems.length + response.item.outOfStockItems.length > limited.length ||
             response.item.changedPriceItems.length > 0
           ) {
             notices.push(

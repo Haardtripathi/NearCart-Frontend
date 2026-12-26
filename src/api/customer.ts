@@ -115,3 +115,26 @@ export async function setFavoriteShop(shopId: string, isFavorite: boolean) {
 export async function reportSearchMiss(q: string, lat: number, lng: number) {
   await httpClient.post('/customer/search-misses', { q, lat, lng })
 }
+
+interface AreaRequestResponse {
+  item: { latitude: number; longitude: number } | null
+}
+
+/** The one place where this customer waits for the first shop. */
+export async function getAreaRequest() {
+  const { data } = await httpClient.get<AreaRequestResponse>('/customer/area-request')
+
+  return data
+}
+
+export async function saveAreaRequest(payload: { lat: number; lng: number; area?: string }) {
+  const { data } = await httpClient.put<AreaRequestResponse>('/customer/area-request', payload)
+
+  return data
+}
+
+export async function removeAreaRequest() {
+  const { data } = await httpClient.delete<AreaRequestResponse>('/customer/area-request')
+
+  return data
+}

@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { sendEmailOtp, verifyEmailOtp } from '@/api/auth'
 import { AuthPageShell } from '@/components/auth/AuthPageShell'
+import { ChangeEmailForm } from '@/components/auth/ChangeEmailForm'
 import { Button } from '@/components/shared/Button'
 import { Input } from '@/components/shared/Input'
 import { useAuthStore } from '@/store/authStore'
@@ -30,6 +31,7 @@ export function VerifyEmailPage() {
   const [sendError, setSendError] = useState<string | null>(null)
   const [verifyError, setVerifyError] = useState<string | null>(null)
   const [cooldownSeconds, setCooldownSeconds] = useState(0)
+  const [isWrongAddress, setIsWrongAddress] = useState(false)
   const hasAutoSentRef = useRef(false)
   // Guards against a re-render race: setUser() below flips user.isVerified to true, and
   // because that store update and the navigate() call are both dispatched from inside the
@@ -161,7 +163,7 @@ export function VerifyEmailPage() {
         <h2 className="font-display text-2xl font-bold text-ink-900">Verify your email</h2>
       </div>
 
-      <form className="space-y-5 animate-nk-fade-slide-up nk-stagger-1" onSubmit={handleVerifySubmit}>
+      <form className={isWrongAddress ? 'hidden' : 'space-y-5 animate-nk-fade-slide-up nk-stagger-1'} onSubmit={handleVerifySubmit}>
         <Input
           autoComplete="one-time-code"
           className={[
@@ -215,6 +217,22 @@ export function VerifyEmailPage() {
               : 'Send code'}
         </Button>
       </form>
+
+      {/* A typing mistake at sign-up: the code would never arrive, and the account could never order. */}
+      <div className={isWrongAddress ? 'space-y-5' : 'mt-6 border-t border-ink-100 pt-6'}>
+        {isWrongAddress ? (
+          <>
+            <ChangeEmailForm />
+            <button className="text-sm font-semibold text-nearkart-700 hover:underline" onClick={() => setIsWrongAddress(false)} type="button">
+              No, {user.email} is right
+            </button>
+          </>
+        ) : (
+          <button className="text-sm font-semibold text-nearkart-700 hover:underline" onClick={() => setIsWrongAddress(true)} type="button">
+            {user.email} is wrong? Change it
+          </button>
+        )}
+      </div>
     </AuthPageShell>
   )
 }

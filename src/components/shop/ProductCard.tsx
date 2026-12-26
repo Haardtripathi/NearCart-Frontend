@@ -7,6 +7,7 @@ import { VariantPickerModal } from '@/components/shop/VariantPickerModal'
 import type { PublicCatalogProduct, PublicCatalogVariant } from '@/types/api'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { packSizeLabel } from '@/utils/packSize'
+import { stockNote } from '@/utils/stockNote'
 
 interface ProductCardProps {
   product: PublicCatalogProduct
@@ -60,6 +61,7 @@ export function ProductCard({
   const showMrp = (product.mrp ?? 0) > product.price
   const isOutOfStock = product.stockStatus === 'OUT_OF_STOCK'
   const hasMultipleVariants = product.hasVariants && product.variantCount > 1
+  const note = stockNote(product.availableQty, product.maxPerOrder)
 
   return (
     <article className="flex h-full flex-col rounded-[1.25rem] border border-white/80 bg-white/95 p-3 sm:rounded-[1.75rem] sm:p-5 shadow-[0_20px_70px_-45px_rgba(28,20,10,0.45)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_70px_-40px_rgba(28,20,10,0.5)]">
@@ -101,11 +103,7 @@ export function ProductCard({
               {formatCurrency(product.mrp ?? 0)}
             </div>
           ) : null}
-          {!isOutOfStock && product.availableQty <= 5 ? (
-            <div className="text-xs font-semibold text-amber-700">
-              Only {product.availableQty} left
-            </div>
-          ) : null}
+          {!isOutOfStock && !hasMultipleVariants && note ? <div className="text-xs font-semibold text-amber-700">{note}</div> : null}
         </div>
 
         <div className="mt-3 sm:mt-5">
