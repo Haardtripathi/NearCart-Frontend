@@ -181,7 +181,7 @@ export function AdminApprovalsPage() {
                 <StaggerItem key={approval.shop.id}>
                   <article className="rounded-[1.5rem] border border-slate-100 bg-slate-50/80 px-5 py-5">
                     <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="space-y-3">
+                      <div className="min-w-0 space-y-3 break-words">
                         <div>
                           {approval.shop.logoImageUrl ? (
                             <a href={approval.shop.logoImageUrl} rel="noreferrer" target="_blank">
