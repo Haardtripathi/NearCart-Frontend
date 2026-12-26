@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Link, useNavigate } from 'react-router-dom'
-import { Country, State, City } from 'country-state-city'
 
 import { getCustomerAddresses, getCustomerLoyalty, getCustomerProfile /* , validateCoupon — COUPONS DISABLED 2026-09-26 (owner) */ } from '@/api/customer'
 import { getCheckoutRequest, OrderAnswerLostError, placeOrder } from '@/api/orders'
@@ -33,6 +32,7 @@ import {
   isShopTakingOrders,
 } from '@/utils/shopAvailability'
 import { isPhotoItem, toPhotoItemPayload } from '@/utils/photoItems'
+import { COUNTRIES, INDIA, usePlaces } from '@/utils/places'
 import { formatWeatherSurchargeLabel } from '@/utils/weatherSurcharge'
 
 const initialFormValues: CheckoutFormValues = {
@@ -155,24 +155,22 @@ function clearCheckoutDraft(userId: string | undefined): void {
 const DEFAULT_COUNTRY_ISO = 'IN'
 
 // Built once, on first use, and only ever for a customer who actually has a saved address to
-// resolve: `country-state-city` parses its city dataset lazily, and that parse is ~0.5s of
-// synchronous work (the page already pays it the moment anyone opens the City dropdown). A
-// per-lookup scan over every state's city list would pay it again and again.
+// resolve.
 let cityToStateIso: Map<string, string> | null = null
 
 function getCityToStateIso(): Map<string, string> {
   if (!cityToStateIso) {
     cityToStateIso = new Map()
 
-    for (const city of City.getCitiesOfCountry(DEFAULT_COUNTRY_ISO) ?? []) {
-      const key = city.name.toLowerCase()
+    for (const [city, stateCode] of INDIA.flatMap((state) => state.cities.map((name) => [name, state.code] as const))) {
+      const key = city.toLowerCase()
 
       // First writer wins. A handful of city names repeat across states and nothing on the saved
       // address can disambiguate them — this is a prefill for two selects the customer can still
       // change, and neither field is persisted or sent anywhere, so a rare wrong-state guess
       // costs nothing.
       if (!cityToStateIso.has(key)) {
-        cityToStateIso.set(key, city.stateCode)
+        cityToStateIso.set(key, stateCode)
       }
     }
   }
@@ -506,6 +504,7 @@ export function CheckoutPage() {
   // validation effect (for the optional latitude/longitude sent to `validateCart`) without
   // making the effect re-run on every keystroke/field edit, which `formValues` as a direct
   // dependency would do.
+  const places = usePlaces(formValues.country, formValues.state)
   const formValuesRef = useRef(formValues)
   // Kept current in an effect (not during render). It is declared before the validation effect,
   // so it has always run by the time that effect reads it.
@@ -1579,8 +1578,8 @@ export function CheckoutPage() {
                   value={formValues.country}
                 >
                   <option value="">Select a country</option>
-                  {Country.getAllCountries().map((c) => (
-                    <option key={c.isoCode} value={c.isoCode}>
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>
                       {c.name}
                     </option>
                   ))}
@@ -1599,8 +1598,8 @@ export function CheckoutPage() {
                   disabled={!formValues.country}
                 >
                   <option value="">Select a state</option>
-                  {formValues.country && State.getStatesOfCountry(formValues.country).map((s) => (
-                    <option key={s.isoCode} value={s.isoCode}>
+                  {places.states.map((s) => (
+                    <option key={s.code} value={s.code}>
                       {s.name}
                     </option>
                   ))}
@@ -1616,9 +1615,9 @@ export function CheckoutPage() {
                   disabled={!formValues.state}
                 >
                   <option value="">Select a city</option>
-                  {formValues.country && formValues.state && City.getCitiesOfState(formValues.country, formValues.state).map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}
+                  {places.cities.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
                     </option>
                   ))}
                 </select>
