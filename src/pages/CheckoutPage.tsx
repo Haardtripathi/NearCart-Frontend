@@ -483,6 +483,8 @@ export function CheckoutPage() {
     [items],
   )
   const lastValidatedCartKeyRef = useRef<string | null>(null)
+  // Correcting the cart starts another check, which finds nothing wrong: it must not wipe the note.
+  const keepNoticeRef = useRef(false)
   // "Latest items" ref, read inside the validation effect instead of `items` directly. `items` is
   // NOT a dependency of that effect (see its deps array below) on purpose: `replaceCart()` inside
   // the effect's own success branch produces a brand-new `items` array reference every time (even
@@ -755,7 +757,9 @@ export function CheckoutPage() {
       }
 
       setShopSummaries(nextSummaries)
-      setValidationMessage(notices.length > 0 ? notices.join(' ') : null)
+      if (notices.length > 0) setValidationMessage(notices.join(' '))
+      else if (!keepNoticeRef.current) setValidationMessage(null)
+      keepNoticeRef.current = notices.length > 0
       // This run also fires when the delivery coordinates change, so a service-area warning from a
       // previous address no longer applies once this one validates cleanly.
       setServiceAreaMessage(serviceArea)
