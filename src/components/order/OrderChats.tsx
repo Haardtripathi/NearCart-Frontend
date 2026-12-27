@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 
 import { httpClient } from '@/api/http'
 import { getApiErrorMessage } from '@/utils/api'
@@ -25,6 +25,8 @@ interface ChatMessage {
   mine: boolean
   authorName: string | null
   body: string
+  /** A link that works for a short time, only on a photo message. */
+  photoUrl?: string | null
   clientMessageId: string | null
   createdAt: string
 }
@@ -32,6 +34,9 @@ interface ChatMessage {
 interface PendingMessage {
   clientMessageId: string
   text: string
+  photo?: File
+  /** The photo while it is on its way. */
+  previewUrl?: string
   failed: boolean
 }
 
@@ -52,6 +57,15 @@ async function get<T>(url: string, params?: object): Promise<T> {
 
 async function post<T>(url: string, body: object): Promise<T> {
   const { data } = await httpClient.post(url, body)
+  return data as T
+}
+
+/** The server makes the photo smaller. The browser sets the form's own content type. */
+async function postPhoto<T>(url: string, clientMessageId: string, photo: File): Promise<T> {
+  const form = new FormData()
+  form.append('clientMessageId', clientMessageId)
+  form.append('file', photo, 'photo.jpg')
+  const { data } = await httpClient.post(url, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 90_000 })
   return data as T
 }
 
@@ -190,6 +204,7 @@ function ChatThread({ orderId, room, onRead }: { orderId: string; room: string; 
   const loaded = useRef(false)
   const sending = useRef<Promise<unknown>>(Promise.resolve())
   const list = useRef<HTMLDivElement>(null)
+  const renewed = useRef(new Set<string>())
   const url = `${base(orderId)}/${room}`
 
   const receive = useCallback((fresh: ChatMessage[]) => {
@@ -246,7 +261,8 @@ function ChatThread({ orderId, room, onRead }: { orderId: string; room: string; 
     // One after the other, so two quick clicks arrive in the order they were made.
     sending.current = sending.current.then(async () => {
       try {
-        receive([(await post<{ item: ChatMessage }>(`${url}/messages`, { clientMessageId: item.clientMessageId, text: item.text })).item])
+        if (item.photo) receive([(await postPhoto<{ item: ChatMessage }>(`${url}/photos`, item.clientMessageId, item.photo)).item])
+        else receive([(await post<{ item: ChatMessage }>(`${url}/messages`, { clientMessageId: item.clientMessageId, text: item.text })).item])
       } catch (problem) {
         setPending((items) => items.map((other) => (other.clientMessageId === item.clientMessageId ? { ...other, failed: true } : other)))
         setError(getApiErrorMessage(problem, "Your message wasn't sent."))
@@ -255,10 +271,10 @@ function ChatThread({ orderId, room, onRead }: { orderId: string; room: string; 
     })
   }
 
-  function send(value: string) {
+  function send(value: string, photo?: File) {
     const trimmed = value.trim()
     if (!trimmed) return
-    const item = { clientMessageId: `m_${crypto.getRandomValues(new Uint32Array(4)).join('_')}`, text: trimmed, failed: false }
+    const item: PendingMessage = { clientMessageId: `m_${crypto.getRandomValues(new Uint32Array(4)).join('_')}`, text: trimmed, photo, previewUrl: photo && URL.createObjectURL(photo), failed: false }
     setPending((items) => [...items, item])
     deliver(item)
   }
@@ -268,6 +284,23 @@ function ChatThread({ orderId, room, onRead }: { orderId: string; room: string; 
     setPending((items) => items.map((other) => (other.clientMessageId === item.clientMessageId ? { ...other, failed: false } : other)))
     setError(null)
     deliver(item)
+  }
+
+  function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const photo = event.target.files?.[0]
+    // So the same photo can be chosen again.
+    event.target.value = ''
+    if (photo) send('Photo', photo)
+  }
+
+  /** Photo links stop working after a while: the same message again brings a new one, once. */
+  function renewPhoto(message: ChatMessage) {
+    if (!message.photoUrl || renewed.current.has(message.photoUrl)) return
+    renewed.current.add(message.photoUrl)
+    void get<ChatPage>(`${url}/messages`, { before: message.seq + 1 }).then((page) => {
+      page.messages.forEach((fresh) => fresh.photoUrl && fresh.seq === message.seq && renewed.current.add(fresh.photoUrl))
+      receive(page.messages)
+    }, () => undefined)
   }
 
   function submit(event: FormEvent) {
@@ -289,7 +322,11 @@ function ChatThread({ orderId, room, onRead }: { orderId: string; room: string; 
         {messages.map((message) => (
           <div className={message.mine ? 'order-chats__bubble order-chats__bubble--mine' : 'order-chats__bubble'} key={message.id}>
             {message.mine && message.authorName ? <span className="order-chats__author">{message.authorName}</span> : null}
-            {message.body}
+            {message.photoUrl ? (
+              <a href={message.photoUrl} rel="noreferrer" target="_blank">
+                <img alt="Photo" className="order-chats__photo" onError={() => renewPhoto(message)} src={message.photoUrl} />
+              </a>
+            ) : message.body}
             <span className="order-chats__time">
               {formatTime(message.createdAt)}
               {message === lastMine && chat.seenSeq >= message.seq ? ' · Seen' : ''}
@@ -299,7 +336,7 @@ function ChatThread({ orderId, room, onRead }: { orderId: string; room: string; 
         ))}
         {pending.map((item) => (
           <div className="order-chats__bubble order-chats__bubble--mine" key={item.clientMessageId}>
-            {item.text}
+            {item.previewUrl ? <img alt="Photo" className="order-chats__photo" src={item.previewUrl} /> : item.text}
             {item.failed ? (
               <button className="order-chats__retry" onClick={() => retry(item)} type="button">Not sent. Try again</button>
             ) : (
@@ -321,6 +358,13 @@ function ChatThread({ orderId, room, onRead }: { orderId: string; room: string; 
             </div>
           )}
           <form className="order-chats__form" onSubmit={submit}>
+            <label className="order-chats__attach">
+              <input accept="image/*" aria-label="Send a photo" onChange={choosePhoto} type="file" />
+              <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24" width="24">
+                <path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </label>
             <input aria-label="Write a message" autoComplete="off" maxLength={500} onChange={(event) => setText(event.target.value)} placeholder="Write a message" value={text} />
             <button disabled={!text.trim()} type="submit">Send</button>
           </form>
