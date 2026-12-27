@@ -482,7 +482,7 @@ function OrderDetails({ orderId }: { orderId: string }) {
               <div className="rounded-[2.5rem] border border-rose-200 bg-rose-50/60 p-8 shadow-sm">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Order declined</p>
                 <h3 className="mt-1 font-display text-xl font-bold text-ink-900">{order.shopName} couldn't accept your order</h3>
-                <p className="mt-2 text-sm text-ink-600">Reason given by the shop: “{order.rejectionReason}”</p>
+                <p className="mt-2 text-sm text-ink-600">Reason: “{order.rejectionReason}”</p>
               </div>
             ) : null}
 
