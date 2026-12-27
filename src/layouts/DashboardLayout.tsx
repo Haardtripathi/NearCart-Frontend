@@ -26,13 +26,7 @@ const navigationByRole = {
     { label: 'Shops', to: '/dashboard/shop-owner/shops' },
     { label: 'New Shop', to: '/dashboard/shop-owner/shops/new' },
   ],
-  ADMIN: [
-    { label: 'Overview', to: '/dashboard/admin' },
-    { label: 'Users', to: '/dashboard/admin/users' },
-    { label: 'Shops', to: '/dashboard/admin/shops' },
-    { label: 'Orders', to: '/dashboard/admin/orders' },
-    { label: 'Approvals', to: '/dashboard/admin/approvals' },
-  ],
+  ADMIN: [],
   RIDER: [] satisfies NavigationItem[],
 }
 

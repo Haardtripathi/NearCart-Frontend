@@ -12,7 +12,7 @@ interface LoadMoreButtonProps {
 }
 
 /**
- * The "Load more" control for server-paged lists (shops, orders, admin tables, shop catalog).
+ * The "Load more" control for server-paged lists (shops, orders, shop catalog).
  * Same look as `ShopReviewsSection`'s "Load more reviews" button.
  */
 export function LoadMoreButton({

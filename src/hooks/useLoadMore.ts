@@ -13,7 +13,7 @@ interface UseLoadMoreOptions<T> {
   // Fetches one page (1-based). Read through a ref, so an inline arrow is fine.
   fetchPage: (page: number) => Promise<PagedResponse<T>>
   setItems: Dispatch<SetStateAction<T[]>>
-  // Which meta field is the full count. Admin lists use `total`; customer orders and the shop
+  // Which meta field is the full count. Reviews use `total`; customer orders and the shop
   // directory use `matched` (their `total` is only the current page's size).
   countField?: 'total' | 'matched'
   errorMessage?: string

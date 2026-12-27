@@ -24,11 +24,7 @@ import { RegisterCustomerPage } from '@/pages/auth/RegisterCustomerPage'
 import { RegisterShopOwnerPage } from '@/pages/auth/RegisterShopOwnerPage'
 import { VerifyEmailPage } from '@/pages/auth/VerifyEmailPage'
 import { DashboardIndexPage } from '@/pages/dashboard/DashboardIndexPage'
-import { AdminApprovalsPage } from '@/pages/dashboard/admin/AdminApprovalsPage'
-import { AdminDashboardPage } from '@/pages/dashboard/admin/AdminDashboardPage'
-import { AdminOrdersPage } from '@/pages/dashboard/admin/AdminOrdersPage'
-import { AdminShopsPage } from '@/pages/dashboard/admin/AdminShopsPage'
-import { AdminUsersPage } from '@/pages/dashboard/admin/AdminUsersPage'
+import { AdminMovedPage } from '@/pages/dashboard/AdminMovedPage'
 import { CustomerAddressesPage } from '@/pages/dashboard/customer/CustomerAddressesPage'
 import { CustomerDashboardPage } from '@/pages/dashboard/customer/CustomerDashboardPage'
 import { CustomerOrdersPage } from '@/pages/dashboard/customer/CustomerOrdersPage'
@@ -119,11 +115,7 @@ export function AppRouter() {
             </Route>
 
             <Route element={<RoleRoute allowedRoles={['ADMIN']} />}>
-              <Route path="admin" element={<AdminDashboardPage />} />
-              <Route path="admin/users" element={<AdminUsersPage />} />
-              <Route path="admin/shops" element={<AdminShopsPage />} />
-              <Route path="admin/orders" element={<AdminOrdersPage />} />
-              <Route path="admin/approvals" element={<AdminApprovalsPage />} />
+              <Route path="admin/*" element={<AdminMovedPage />} />
             </Route>
           </Route>
         </Route>

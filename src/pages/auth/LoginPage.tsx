@@ -80,12 +80,11 @@ export function LoginPage() {
 
   return (
     <AuthPageShell
-      description="Access your personalized NearCart dashboard to manage your shopping, shop operations, or platform administration."
+      description="Access your personalized NearCart dashboard to manage your shopping or your shop."
       eyebrow="Welcome back"
       featurePoints={[
         'Customers: Track orders and manage your saved delivery addresses.',
         'Shop Owners: Manage your product catalog and monitor live order flow.',
-        'Admins: Oversee platform activity, shop approvals, and user accounts.',
       ]}
       featureTitle="Everything in sync"
       footerLabel="Create a customer account"

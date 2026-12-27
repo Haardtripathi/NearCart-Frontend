@@ -7,7 +7,7 @@ export interface ApiMeta {
 /** Saver = cheaper, may take ~10 min longer, the driver may carry other customers' orders. */
 export type DeliverySpeed = 'STANDARD' | 'SAVER'
 
-// Paged list endpoints (shops directory, customer orders, admin lists) add these to `meta`.
+// Paged list endpoints (shops directory, customer orders) add these to `meta`.
 // Optional so a response from an older backend still type-checks; treat a missing `hasMore` as
 // "no more pages".
 export interface PagedListMeta {
